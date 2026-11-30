@@ -265,3 +265,22 @@ def test_assembly_gap_only_when_common_json_asks(tmp_path, with_gap):
         assert ["", "assembly_gap", "41..52", "estimated_length", "known"] in rows
     else:
         assert "assembly_gap" not in feats
+
+
+def test_segments_grouped_per_organism_without_biosample_or_isolate(tmp_path):
+    def row(e, organism, seg):
+        r = phage(e, {("DBLINK", "biosample"): "", ("source", "isolate"): "", ("source", "organism"): organism})
+        if seg:
+            r[("source", "segment")] = seg
+        return r
+    rows = [row("a", "Example phage phi6", "S"), row("b", "Example phage phi6", "M"),
+            row("c", "Example phage T4", ""), row("d", "Example phage phi8", "S")]
+    assert errors_for(tmp_path, rows, category="phage") == []
+
+
+def test_duplicate_fasta_id_is_an_error(tmp_path):
+    tsv, fasta, cpath = _write(tmp_path, [phage("T4")])
+    with open(fasta, "a") as fh:
+        fh.write(">T4\nGGGG\n")
+    with pytest.raises(ValueError, match="more than once in the FASTA"):
+        rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"))

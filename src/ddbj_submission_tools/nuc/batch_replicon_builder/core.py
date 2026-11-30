@@ -9,6 +9,8 @@ apart by source/segment. A draft genome of several contigs per sample is out of 
 
 from __future__ import annotations
 
+import gzip
+from collections import Counter
 import json
 import os
 import re
@@ -100,8 +102,17 @@ def read_samples(tsv_path: str, common: dict) -> list[Sample]:
     return samples
 
 
-def check(samples: list[Sample], category: str, identifier: str, fasta_ids: set[str]) -> list[str]:
-    """Every problem found, one message each; empty when the samples can be written."""
+def fasta_ids(fasta_path: str) -> list[str]:
+    """Every sequence ID in the FASTA, in order and with repeats (same ID rule as parse_fasta_sequences)."""
+    opener = gzip.open if fasta_path.endswith(".gz") else open
+    with opener(fasta_path, "rt") as fh:
+        ids = [line[1:].split()[0] if line[1:].split() else "" for line in fh if line.startswith(">")]
+    return [i[4:] if i.startswith("lcl|") else i for i in ids]
+
+
+def check(samples: list[Sample], category: str, identifier: str, fasta_ids) -> list[str]:
+    """Every problem found, one message each; empty when the samples can be written.
+    *fasta_ids* is every FASTA ID with repeats (see fasta_ids())."""
     if category not in CATEGORIES:
         return [f"_sequence_category must be one of {', '.join(CATEGORIES)} (got {category!r})"]
     errors = []
@@ -130,19 +141,23 @@ def check(samples: list[Sample], category: str, identifier: str, fasta_ids: set[
                 if src.get(q):
                     errors.append(f"{e}: source/{q} is not allowed for {category} sequences")
             biosample = (s.dblink.get("biosample") or [""])[0]
-            segments.setdefault((biosample, src.get(identifier, "")), []).append((e, src.get("segment", "")))
+            key = (biosample, src.get(identifier, ""), src.get("organism", ""))
+            segments.setdefault(key, []).append((e, src.get("segment", "")))
         elif src.get("segment"):
             errors.append(f"{e}: source/segment is only for virus and phage sequences")
-    for (biosample, ident), rows in segments.items():
+    for (biosample, ident, organism), rows in segments.items():
         names = [seg for _, seg in rows]
-        label = f"sample {biosample or '-'} / {identifier} {ident or '-'}"
+        label = f"sample {organism or '-'} / {biosample or '-'} / {identifier} {ident or '-'}"
         if any(names) and not all(names):
             errors.append(f"{label}: some rows have source/segment and some do not")
         dup = sorted({n for n in names if n and names.count(n) > 1})
         if dup:
             errors.append(f"{label}: segment {', '.join(dup)} appears more than once")
-    errors += [f"{i}: _entry not in the FASTA" for i in sorted(seen - fasta_ids - {""})]
-    errors += [f"{i}: FASTA sequence not in the TSV" for i in sorted(fasta_ids - seen)]
+    counts = Counter(fasta_ids)
+    ids = set(counts)
+    errors += [f"{i}: appears more than once in the FASTA" for i in sorted(i for i, n in counts.items() if n > 1)]
+    errors += [f"{i}: _entry not in the FASTA" for i in sorted(seen - ids - {""})]
+    errors += [f"{i}: FASTA sequence not in the TSV" for i in sorted(ids - seen)]
     return errors
 
 
@@ -202,7 +217,7 @@ def run(tsv_path: str, fasta_path: str, common_path: str, out_dir: str = ".",
     identifier = common.get("SOURCE_IDENTIFIER") or default_identifier(category)
     samples = read_samples(tsv_path, common)
     seqs = parse_fasta_sequences(fasta_path)
-    errors = check(samples, category, identifier, set(seqs))
+    errors = check(samples, category, identifier, fasta_ids(fasta_path))
     if errors:
         raise ValueError("\n".join(errors))
     rows = build_ann(samples, common, category, identifier, hold_date, seqs)
