@@ -9,7 +9,17 @@ apart by source/segment. A draft genome of several contigs per sample is out of 
 
 from __future__ import annotations
 
-from ddbj_submission_tools.nuc.common.source_builder import _ORGANELLE_CODE, _molecule_token
+import json
+import os
+import re
+from dataclasses import dataclass, field
+
+from ddbj_submission_tools.nuc.batch_wgs_builder.core import parse_tsv
+from ddbj_submission_tools.nuc.common.common_builder import create_common, create_feature
+from ddbj_submission_tools.nuc.common.fasta import parse_fasta_sequences
+from ddbj_submission_tools.nuc.common.models import _strip_trailing_commas
+from ddbj_submission_tools.nuc.common.source_builder import (_ORGANELLE_CODE, _molecule_token,
+                                                             source_feature_rows)
 
 CATEGORIES = ("organelle", "plasmid", "virus", "phage")
 COMPLETENESS = ("complete", "nearly complete", "partial")
@@ -43,3 +53,150 @@ def ff_definition(category: str, completeness: str, source: dict, identifier: st
     if source.get("segment"):
         return f"{prefix} {mol}, segment @@[segment]@@, {completeness} sequence"
     return f"{prefix} {mol}, {completeness} genome"
+
+
+TOPOLOGIES = ("circular", "linear")
+_SPLIT_DBLINK = ("biosample", "sequence read archive")
+Row = list[str]
+
+
+@dataclass
+class Sample:
+    entry: str
+    completeness: str
+    topology: str
+    dblink: dict = field(default_factory=dict)
+    st_comment: dict = field(default_factory=dict)
+    comments: list = field(default_factory=list)
+    source: dict = field(default_factory=dict)
+
+
+def read_samples(tsv_path: str, common: dict) -> list[Sample]:
+    """One Sample per TSV row. The common JSON's SOURCE gives source defaults; the TSV wins.
+    Empty cells are dropped."""
+    samples = []
+    for _, row in parse_tsv(tsv_path).iterrows():
+        s = Sample("", "", "linear", source=dict(common.get("SOURCE", {})))
+        for (feature, qualifier), value in row.items():
+            value = str(value).strip()
+            if not value:
+                continue
+            if feature == "_":
+                if qualifier == "_entry":
+                    s.entry = value
+                elif qualifier in ("completeness", "topology"):
+                    setattr(s, qualifier, value)
+            elif feature == "DBLINK":
+                s.dblink[qualifier] = ([v.strip() for v in re.split(r"[;,]", value) if v.strip()]
+                                       if qualifier in _SPLIT_DBLINK else value)
+            elif feature == "ST_COMMENT":
+                s.st_comment[qualifier] = value
+            elif feature == "COMMENT":
+                s.comments += [v.strip() for v in value.split(";") if v.strip()]
+            elif feature == "source":
+                s.source[qualifier] = value
+        samples.append(s)
+    return samples
+
+
+def check(samples: list[Sample], category: str, identifier: str, fasta_ids: set[str]) -> list[str]:
+    """Every problem found, one message each; empty when the samples can be written."""
+    if category not in CATEGORIES:
+        return [f"_sequence_category must be one of {', '.join(CATEGORIES)} (got {category!r})"]
+    errors = []
+    seen: set[str] = set()
+    segments: dict[tuple, list] = {}
+    for s in samples:
+        e = s.entry or "(no _entry)"
+        if not s.entry:
+            errors.append("a row has no _entry")
+        elif s.entry in seen:
+            errors.append(f"{e}: duplicate _entry")
+        seen.add(s.entry)
+        if s.completeness not in COMPLETENESS:
+            errors.append(f"{e}: completeness must be one of {', '.join(COMPLETENESS)} (got {s.completeness!r})")
+        if s.topology not in TOPOLOGIES:
+            errors.append(f"{e}: topology must be circular or linear (got {s.topology!r})")
+        elif s.topology == "circular" and s.completeness == "partial":
+            errors.append(f"{e}: a partial sequence cannot be circular")
+        src = s.source
+        if category == "organelle" and not src.get("organelle"):
+            errors.append(f"{e}: source/organelle is required for organelle sequences")
+        if category == "plasmid" and not src.get("plasmid"):
+            errors.append(f"{e}: source/plasmid is required for plasmid sequences")
+        if category in ("virus", "phage"):
+            for q in ("organelle", "plasmid"):
+                if src.get(q):
+                    errors.append(f"{e}: source/{q} is not allowed for {category} sequences")
+            biosample = (s.dblink.get("biosample") or [""])[0]
+            segments.setdefault((biosample, src.get(identifier, "")), []).append((e, src.get("segment", "")))
+        elif src.get("segment"):
+            errors.append(f"{e}: source/segment is only for virus and phage sequences")
+    for (biosample, ident), rows in segments.items():
+        names = [seg for _, seg in rows]
+        label = f"sample {biosample or '-'} / {identifier} {ident or '-'}"
+        if any(names) and not all(names):
+            errors.append(f"{label}: some rows have source/segment and some do not")
+        dup = sorted({n for n in names if n and names.count(n) > 1})
+        if dup:
+            errors.append(f"{label}: segment {', '.join(dup)} appears more than once")
+    errors += [f"{i}: _entry not in the FASTA" for i in sorted(seen - fasta_ids - {""})]
+    errors += [f"{i}: FASTA sequence not in the TSV" for i in sorted(fasta_ids - seen)]
+    return errors
+
+
+def _entry_rows(s: Sample, category: str, identifier: str) -> list[Row]:
+    rows: list[Row] = []
+    if s.dblink:
+        rows += create_feature("DBLINK", s.dblink)
+    if s.comments:
+        rows += create_feature("COMMENT", {"line": s.comments})
+    if s.st_comment:
+        rows += create_feature("ST_COMMENT", {"tagset_id": "Genome-Assembly-Data", **s.st_comment})
+    quals = {"mol_type": s.source.get("mol_type") or "genomic DNA",
+             "ff_definition": ff_definition(category, s.completeness, s.source, identifier)}
+    quals.update({k: v for k, v in s.source.items() if k not in quals})
+    rows += source_feature_rows("", "1..E", quals)
+    if s.topology == "circular":
+        rows.append(["", "TOPOLOGY", "", "circular", ""])
+    rows[0][0] = s.entry
+    return rows
+
+
+def build_ann(samples: list[Sample], common: dict, category: str, identifier: str,
+              hold_date: str | None = None) -> list[Row]:
+    """COMMON (SUBMITTER, REFERENCE, DATE, COMMENT) followed by one block per sample."""
+    head = {k: common[k] for k in ("SUBMITTER", "REFERENCE", "DATE", "COMMENT") if common.get(k)}
+    if hold_date:
+        head["DATE"] = {**head.get("DATE", {}), "hold_date": hold_date}
+    rows = create_common(dict(sorted(head.items(), key=lambda kv: ("SUBMITTER", "REFERENCE", "DATE",
+                                                                    "COMMENT").index(kv[0]))))
+    for s in samples:
+        rows += _entry_rows(s, category, identifier)
+    return rows
+
+
+def run(tsv_path: str, fasta_path: str, common_path: str, out_dir: str = ".",
+        prefix: str | None = None, category: str | None = None,
+        hold_date: str | None = None) -> tuple[str, str]:
+    """Check every sample, then write <out_dir>/<prefix>.ann and .fa. Raises ValueError with all
+    problems (one per line) and writes nothing when any sample is wrong."""
+    with open(common_path, encoding="utf-8") as fh:
+        common = json.loads(_strip_trailing_commas(fh.read()))
+    category = category or common.get("_sequence_category", "")
+    identifier = common.get("SOURCE_IDENTIFIER") or default_identifier(category)
+    samples = read_samples(tsv_path, common)
+    seqs = parse_fasta_sequences(fasta_path)
+    errors = check(samples, category, identifier, set(seqs))
+    if errors:
+        raise ValueError("\n".join(errors))
+    rows = build_ann(samples, common, category, identifier, hold_date)
+    prefix = prefix or os.path.splitext(os.path.basename(tsv_path))[0]
+    os.makedirs(out_dir, exist_ok=True)
+    out_ann = os.path.join(out_dir, prefix + ".ann")
+    out_fa = os.path.join(out_dir, prefix + ".fa")
+    with open(out_ann, "w") as fh:
+        fh.writelines("\t".join(r) + "\n" for r in rows)
+    with open(out_fa, "w") as fh:
+        fh.writelines(f">{s.entry}\n{seqs[s.entry].lower()}\n//\n" for s in samples)
+    return out_ann, out_fa
