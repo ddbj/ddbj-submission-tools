@@ -704,7 +704,7 @@ batch_replicon_builder examples/batch_replicon_builder/organelle.tsv examples/ba
 | `--prefix` | 出力ファイル名（既定は TSV のファイル名） |
 | `--hold-date`, `-H` | 公開予定日 `YYYYMMDD`（`DATE/hold_date`） |
 
-**共通 JSON**：`SUBMITTER`、`REFERENCE`、`DATE`、`COMMENT`（COMMON に 1 回）、`SOURCE`・`DBLINK`・`ST_COMMENT`（全エントリの既定値。同じ qualifier が TSV にあれば TSV を使う。例：採取地がすべて Japan なら `"SOURCE": {"geo_loc_name": "Japan"}`、BioProject が共通なら `"DBLINK": {"project": ["PRJDB..."]}`）、`SOURCE_IDENTIFIER`（既定は virus / phage が `isolate`、ほかは `strain`）、`_sequence_category`、`ASSEMBLY_GAP`（任意。書いたときだけ N の並びに assembly_gap を付ける。形式は batch_wgs_builder と同じ）。1 回の登録は 1 種類です。
+**共通 JSON**：`SUBMITTER`、`REFERENCE`、`DATE`、`COMMENT`（COMMON に 1 回）、`SOURCE`・`DBLINK`・`ST_COMMENT`（全エントリの既定値。同じ qualifier が TSV にあれば TSV を使う。例：採取地がすべて Japan なら `"SOURCE": {"geo_loc_name": "Japan"}`、BioProject が共通なら `"DBLINK": {"project": ["PRJDB..."]}`）、`SOURCE_IDENTIFIER`（既定は virus / phage が `isolate`、ほかは `strain`。`""` か `null` と書くと識別名なしで、ff_definition は `@@[organism]@@` だけ。`/isolate` などの qualifier 自体は source に出る）、`_sequence_category`、`ASSEMBLY_GAP`（任意。書いたときだけ N の並びに assembly_gap を付ける。形式は batch_wgs_builder と同じ）。1 回の登録は 1 種類です。
 
 **TSV**：batch_wgs_builder と同じ 2 行見出し（1 行目 feature、2 行目 qualifier）。空のセルは共通 JSON の既定値を使い（既定値がなければ出力しない）、`-` のセルはそのエントリだけ既定値を出力しません（必須の source qualifier は空欄で出力）。
 
@@ -718,7 +718,7 @@ batch_replicon_builder examples/batch_replicon_builder/organelle.tsv examples/ba
 | `source` | qualifier 名 | `organism`・`geo_loc_name`・`collection_date`（必須。空なら空欄で出力）、`mol_type`（空なら genomic DNA）、`organelle`、`plasmid`、`segment` など |
 | `COMMENT` | `line` | 任意。`;` で複数行。共通 JSON の COMMENT は COMMON に 1 回書かれ、TSV の COMMENT はそのエントリに追加の COMMENT として書かれる |
 
-**ff_definition**（`P` は `@@[organism]@@ @@[<SOURCE_IDENTIFIER>]@@`。その行に識別名がないとき、または organism に識別名が語として含まれるとき（例 `Lactobacillus phage pLHW1` / isolate `pLHW1`）は `@@[organism]@@` だけ。`M` は mol_type から DNA / RNA）
+**ff_definition**（`P` は `@@[organism]@@ @@[<SOURCE_IDENTIFIER>]@@`。`SOURCE_IDENTIFIER` を空で書いたとき、その行に識別名がないとき、または organism に識別名が語として含まれるとき（例 `Lactobacillus phage pLHW1` / isolate `pLHW1`）は `@@[organism]@@` だけ。`M` は mol_type から DNA / RNA）
 
 | 種類 | ff_definition |
 |---|---|
@@ -729,7 +729,7 @@ batch_replicon_builder examples/batch_replicon_builder/organelle.tsv examples/ba
 
 **必須の source qualifier**：`organism`・`geo_loc_name`・`collection_date`。空のときは止まらず、値を空欄にして出力し、警告を出します（後から .ann を編集して埋める）。
 
-**検査**（1 つでも当たれば何も書かずに止まります）：種類の値、organelle に `/organelle`・plasmid に `/plasmid` が必須、virus / phage に `/organelle` `/plasmid` は不可、`/segment` は virus / phage だけ、completeness と topology の値、partial かつ circular、`_entry` の重複、TSV と FASTA の ID の過不足、同じサンプル（biosample と識別名）で segment の有無が混在・segment の重複。
+**検査**（1 つでも当たれば何も書かずに止まります）：種類の値、organelle に `/organelle`・plasmid に `/plasmid` が必須、virus / phage に `/organelle` `/plasmid` は不可、`/segment` は virus / phage だけ、completeness と topology の値、partial かつ circular、`_entry` の重複、TSV と FASTA の ID の過不足、同じサンプル（biosample、識別名、organism。識別名なしのときは isolate）で segment の有無が混在・segment の重複。
 
 例：[examples/batch_replicon_builder/](examples/batch_replicon_builder/)（phage、分節ウイルス、葉緑体とミトコンドリアの混在、1 株 2 プラスミド。配列は合成）
 
@@ -1573,7 +1573,7 @@ batch_replicon_builder examples/batch_replicon_builder/organelle.tsv examples/ba
 | `--prefix` | Output file name (default: the TSV file name) |
 | `--hold-date`, `-H` | Hold date `YYYYMMDD` (`DATE/hold_date`) |
 
-**Common JSON**: `SUBMITTER`, `REFERENCE`, `DATE`, `COMMENT` (once in COMMON); `SOURCE`, `DBLINK`, `ST_COMMENT` (defaults for every entry; a TSV value for the same qualifier wins; e.g. `"SOURCE": {"geo_loc_name": "Japan"}` when every sample comes from Japan, `"DBLINK": {"project": ["PRJDB..."]}` for a shared BioProject); `SOURCE_IDENTIFIER` (default `isolate` for virus / phage, `strain` otherwise), `_sequence_category`, `ASSEMBLY_GAP` (optional; only then N runs get assembly_gap features; same format as batch_wgs_builder). One submission is one category.
+**Common JSON**: `SUBMITTER`, `REFERENCE`, `DATE`, `COMMENT` (once in COMMON); `SOURCE`, `DBLINK`, `ST_COMMENT` (defaults for every entry; a TSV value for the same qualifier wins; e.g. `"SOURCE": {"geo_loc_name": "Japan"}` when every sample comes from Japan, `"DBLINK": {"project": ["PRJDB..."]}` for a shared BioProject); `SOURCE_IDENTIFIER` (default `isolate` for virus / phage, `strain` otherwise; written as `""` or `null` it means no identifier: ff_definition has `@@[organism]@@` only, while `/isolate` and the like are still written in source), `_sequence_category`, `ASSEMBLY_GAP` (optional; only then N runs get assembly_gap features; same format as batch_wgs_builder). One submission is one category.
 
 **TSV**: the 2-row header of batch_wgs_builder (row 1 feature, row 2 qualifier). An empty cell takes the common JSON default (nothing is written when there is none); a cell of `-` drops the default for that entry (a required source qualifier is then written empty).
 
@@ -1587,7 +1587,7 @@ batch_replicon_builder examples/batch_replicon_builder/organelle.tsv examples/ba
 | `source` | qualifier name | `organism`, `geo_loc_name`, `collection_date` (required; written empty when missing), `mol_type` (genomic DNA when empty), `organelle`, `plasmid`, `segment`, ... |
 | `COMMENT` | `line` | optional; `;` separates lines. The common JSON's COMMENT is written once in COMMON; a TSV COMMENT is an extra COMMENT for that entry |
 
-**ff_definition** (`P` is `@@[organism]@@ @@[<SOURCE_IDENTIFIER>]@@`, or `@@[organism]@@` alone when the row has no identifier value or the organism name contains it as whole words, e.g. `Lactobacillus phage pLHW1` / isolate `pLHW1`; `M` is DNA or RNA from mol_type)
+**ff_definition** (`P` is `@@[organism]@@ @@[<SOURCE_IDENTIFIER>]@@`, or `@@[organism]@@` alone when `SOURCE_IDENTIFIER` is written empty, the row has no identifier value or the organism name contains it as whole words, e.g. `Lactobacillus phage pLHW1` / isolate `pLHW1`; `M` is DNA or RNA from mol_type)
 
 | Category | ff_definition |
 |---|---|
@@ -1598,7 +1598,7 @@ batch_replicon_builder examples/batch_replicon_builder/organelle.tsv examples/ba
 
 **Required source qualifiers**: `organism`, `geo_loc_name`, `collection_date`. When one is empty the run does not stop: it is written with an empty value and a warning is printed (fill it in the .ann later).
 
-**Checks** (any hit stops the run before anything is written): the category value; `/organelle` required for organelle and `/plasmid` for plasmid; no `/organelle` or `/plasmid` for virus / phage; `/segment` only for virus / phage; completeness and topology values; partial and circular together; duplicate `_entry`; IDs missing from the TSV or the FASTA; within one sample (biosample and identifier), rows with and without segment, or a repeated segment.
+**Checks** (any hit stops the run before anything is written): the category value; `/organelle` required for organelle and `/plasmid` for plasmid; no `/organelle` or `/plasmid` for virus / phage; `/segment` only for virus / phage; completeness and topology values; partial and circular together; duplicate `_entry`; IDs missing from the TSV or the FASTA; within one sample (biosample, identifier and organism; isolate when there is no identifier), rows with and without segment, or a repeated segment.
 
 Examples: [examples/batch_replicon_builder/](examples/batch_replicon_builder/) (phage, a segmented virus, mitochondria and chloroplasts together, two plasmids of one strain; synthetic sequences)
 

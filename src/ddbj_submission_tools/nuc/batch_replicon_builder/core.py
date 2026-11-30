@@ -159,13 +159,15 @@ def check(samples: list[Sample], category: str, identifier: str, fasta_ids) -> l
                 if src.get(q):
                     errors.append(f"{e}: source/{q} is not allowed for {category} sequences")
             biosample = (s.dblink.get("biosample") or [""])[0]
-            key = (biosample, src.get(identifier, ""), src.get("organism", ""))
+            # with no identifier, isolates of one organism are still told apart by /isolate
+            key = (biosample, src.get(identifier or "isolate", ""), src.get("organism", ""))
             segments.setdefault(key, []).append((e, src.get("segment", "")))
         elif src.get("segment"):
             errors.append(f"{e}: source/segment is only for virus and phage sequences")
     for (biosample, ident, organism), rows in segments.items():
         names = [seg for _, seg in rows]
-        label = f"sample {organism or '-'} / {biosample or '-'} / {identifier} {ident or '-'}"
+        who = identifier or "isolate"
+        label = f"sample {organism or '-'} / {biosample or '-'} / {who} {ident or '-'}"
         if any(names) and not all(names):
             errors.append(f"{label}: some rows have source/segment and some do not")
         dup = sorted({n for n in names if n and names.count(n) > 1})
@@ -241,7 +243,12 @@ def run(tsv_path: str, fasta_path: str, common_path: str, out_dir: str = ".",
     with open(common_path, encoding="utf-8") as fh:
         common = json.loads(_strip_trailing_commas(fh.read()))
     category = category or common.get("_sequence_category", "")
-    identifier = common.get("SOURCE_IDENTIFIER") or default_identifier(category)
+    # No SOURCE_IDENTIFIER key: the category default. Written empty ("" or null): no identifier,
+    # so ff_definition names the organism only.
+    if "SOURCE_IDENTIFIER" in common:
+        identifier = common["SOURCE_IDENTIFIER"] or ""
+    else:
+        identifier = default_identifier(category)
     samples = read_samples(tsv_path, common)
     seqs = parse_fasta_sequences(fasta_path)
     errors = check(samples, category, identifier, fasta_ids(fasta_path))
