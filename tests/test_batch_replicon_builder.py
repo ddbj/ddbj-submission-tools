@@ -288,8 +288,13 @@ def test_duplicate_fasta_id_is_an_error(tmp_path):
 
 
 @pytest.mark.parametrize("qualifier", ["organism", "geo_loc_name", "collection_date"])
-def test_required_source_qualifiers(tmp_path, qualifier):
-    _one(errors_for(tmp_path, [phage("A1", {("source", qualifier): ""})]), qualifier)
+def test_missing_required_is_written_empty_with_a_warning(tmp_path, capsys, qualifier):
+    tsv, fasta, cpath = _write(tmp_path, [phage("A1", {("source", qualifier): ""})])
+    ann, _ = rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"))
+    rows = [line.rstrip("\n").split("\t") for line in open(ann)]
+    assert ["", "", "", qualifier, ""] in rows
+    assert qualifier in capsys.readouterr().err
+    assert rb.missing_required(rb.read_samples(tsv, {})) == [f"A1: source/{qualifier} is empty"]
 
 
 def test_required_qualifier_from_common_source_is_enough(tmp_path):
@@ -302,3 +307,26 @@ def test_required_qualifier_from_common_source_is_enough(tmp_path):
 def test_tagset_id_alone_writes_no_st_comment(tmp_path):
     ann = _build(tmp_path, [phage("A1", {("ST_COMMENT", "tagset_id"): "Genome-Assembly-Data"})])
     assert "ST_COMMENT" not in _entries(ann)["A1"]
+
+
+def test_common_dblink_and_st_comment_are_defaults(tmp_path):
+    common = {**COMMON, "_sequence_category": "phage",
+              "DBLINK": {"project": ["PRJDB00001"], "biosample": "SAMD0000009"},
+              "ST_COMMENT": {"Assembly Method": "Velvet v. 1.2", "Sequencing Technology": "Illumina"}}
+    rows = [phage("A1"), phage("A2", {("DBLINK", "biosample"): "", ("ST_COMMENT", "Assembly Method"): "SPAdes v. 4"})]
+    tsv, fasta, cpath = _write(tmp_path, rows, common=common)
+    ann, _ = rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"))
+    text = open(ann).read()
+    blocks = text.split("\nA2\t")
+    assert "project\tPRJDB00001" in blocks[0] and "biosample\tSAMD0000001" in blocks[0]
+    assert "project\tPRJDB00001" in blocks[1] and "biosample\tSAMD0000009" in blocks[1]
+    assert "Velvet" in blocks[0] and "SPAdes v. 4" in blocks[1] and "Velvet" not in blocks[1]
+    assert text.count("Sequencing Technology\tIllumina") == 2
+    assert not text.startswith("COMMON\tDBLINK") and "\tST_COMMENT\t" not in text.split("\nA1\t")[0]
+
+
+def test_common_tagset_id_alone_writes_no_st_comment(tmp_path):
+    common = {**COMMON, "_sequence_category": "phage", "ST_COMMENT": {"tagset_id": "Genome-Assembly-Data"}}
+    tsv, fasta, cpath = _write(tmp_path, [phage("A1")], common=common)
+    ann, _ = rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"))
+    assert "ST_COMMENT" not in open(ann).read()

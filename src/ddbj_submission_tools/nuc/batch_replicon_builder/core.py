@@ -14,6 +14,7 @@ from collections import Counter
 import json
 import os
 import re
+import sys
 from dataclasses import dataclass, field
 
 from ddbj_submission_tools.nuc.batch_wgs_builder.core import parse_tsv
@@ -61,6 +62,7 @@ def ff_definition(category: str, completeness: str, source: dict, identifier: st
 TOPOLOGIES = ("circular", "linear")
 REQUIRED_SOURCE = ("organism", "geo_loc_name", "collection_date")
 _SPLIT_DBLINK = ("biosample", "sequence read archive")
+_DBLINK_KEYS = {"sample": "biosample", "sequence_read_archive": "sequence read archive"}
 Row = list[str]
 
 
@@ -75,12 +77,22 @@ class Sample:
     source: dict = field(default_factory=dict)
 
 
+def _dblink_value(qualifier: str, value):
+    if qualifier not in _SPLIT_DBLINK:
+        return value
+    values = value if isinstance(value, list) else re.split(r"[;,]", str(value))
+    return [str(v).strip() for v in values if str(v).strip()]
+
+
 def read_samples(tsv_path: str, common: dict) -> list[Sample]:
-    """One Sample per TSV row. The common JSON's SOURCE gives source defaults; the TSV wins.
-    Empty cells are dropped."""
+    """One Sample per TSV row. The common JSON's SOURCE, DBLINK and ST_COMMENT are defaults for
+    every entry; a TSV value wins over the default of the same qualifier. Empty cells are dropped."""
+    common_dblink = {_DBLINK_KEYS.get(k, k): v for k, v in (common.get("DBLINK") or {}).items()}
     samples = []
     for _, row in parse_tsv(tsv_path).iterrows():
-        s = Sample("", "", "linear", source=dict(common.get("SOURCE", {})))
+        s = Sample("", "", "linear", source=dict(common.get("SOURCE") or {}),
+                   dblink={k: _dblink_value(k, v) for k, v in common_dblink.items()},
+                   st_comment=dict(common.get("ST_COMMENT") or {}))
         for (feature, qualifier), value in row.items():
             value = str(value).strip()
             if not value:
@@ -91,8 +103,7 @@ def read_samples(tsv_path: str, common: dict) -> list[Sample]:
                 elif qualifier in ("completeness", "topology"):
                     setattr(s, qualifier, value)
             elif feature == "DBLINK":
-                s.dblink[qualifier] = ([v.strip() for v in re.split(r"[;,]", value) if v.strip()]
-                                       if qualifier in _SPLIT_DBLINK else value)
+                s.dblink[qualifier] = _dblink_value(qualifier, value)
             elif feature == "ST_COMMENT":
                 s.st_comment[qualifier] = value
             elif feature == "COMMENT":
@@ -133,9 +144,6 @@ def check(samples: list[Sample], category: str, identifier: str, fasta_ids) -> l
         elif s.topology == "circular" and s.completeness == "partial":
             errors.append(f"{e}: a partial sequence cannot be circular")
         src = s.source
-        for q in REQUIRED_SOURCE:
-            if not src.get(q):
-                errors.append(f"{e}: source/{q} is required")
         if category == "organelle" and not src.get("organelle"):
             errors.append(f"{e}: source/organelle is required for organelle sequences")
         if category == "plasmid" and not src.get("plasmid"):
@@ -174,6 +182,11 @@ def gap_annotators(common: dict) -> list[GapAnnotator]:
                          estimated_length=c.estimated_length) for c in cfgs if c.enabled]
 
 
+def missing_required(samples: list[Sample]) -> list[str]:
+    """Required source qualifiers left empty; they are written with an empty value to fill in later."""
+    return [f"{s.entry}: source/{q} is empty" for s in samples for q in REQUIRED_SOURCE if not s.source.get(q)]
+
+
 def _entry_rows(s: Sample, category: str, identifier: str,
                 gaps: list[GapAnnotator] = (), seq: str = "") -> list[Row]:
     rows: list[Row] = []
@@ -184,8 +197,11 @@ def _entry_rows(s: Sample, category: str, identifier: str,
     if set(s.st_comment) - {"tagset_id"}:
         rows += create_feature("ST_COMMENT", {"tagset_id": "Genome-Assembly-Data", **s.st_comment})
     quals = {"mol_type": s.source.get("mol_type") or "genomic DNA",
-             "ff_definition": ff_definition(category, s.completeness, s.source, identifier)}
+             "ff_definition": ff_definition(category, s.completeness, s.source, identifier),
+             "organism": s.source.get("organism") or ""}
     quals.update({k: v for k, v in s.source.items() if k not in quals})
+    for q in REQUIRED_SOURCE:
+        quals.setdefault(q, "")
     rows += source_feature_rows("", "1..E", quals)
     if s.topology == "circular":
         rows.append(["", "TOPOLOGY", "", "circular", ""])
@@ -214,7 +230,8 @@ def run(tsv_path: str, fasta_path: str, common_path: str, out_dir: str = ".",
         prefix: str | None = None, category: str | None = None,
         hold_date: str | None = None) -> tuple[str, str]:
     """Check every sample, then write <out_dir>/<prefix>.ann and .fa. Raises ValueError with all
-    problems (one per line) and writes nothing when any sample is wrong."""
+    problems (one per line) and writes nothing when any sample is wrong. Empty required source
+    qualifiers are not errors: they are written empty and reported on stderr."""
     with open(common_path, encoding="utf-8") as fh:
         common = json.loads(_strip_trailing_commas(fh.read()))
     category = category or common.get("_sequence_category", "")
@@ -224,6 +241,8 @@ def run(tsv_path: str, fasta_path: str, common_path: str, out_dir: str = ".",
     errors = check(samples, category, identifier, fasta_ids(fasta_path))
     if errors:
         raise ValueError("\n".join(errors))
+    for warning in missing_required(samples):
+        print(f"Warning: {warning} (written empty; fill it in before submitting)", file=sys.stderr)
     rows = build_ann(samples, common, category, identifier, hold_date, seqs)
     prefix = prefix or os.path.splitext(os.path.basename(tsv_path))[0]
     os.makedirs(out_dir, exist_ok=True)
