@@ -220,3 +220,48 @@ def test_cli_category_overrides_json(tmp_path):
     tsv, fasta, cpath = _write(tmp_path, rows, category="phage")
     ann, _ = rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"), category="virus")
     assert "@@[organism]@@ @@[isolate]@@ DNA, complete genome" in open(ann).read()
+
+
+# -- examples and CLI -------------------------------------------------------------
+
+import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples" / "batch_replicon_builder"
+
+
+@pytest.mark.parametrize("name,category", [("phage", "phage"), ("virus_segmented", "virus"),
+                                           ("organelle", "organelle"), ("plasmid", "plasmid")])
+def test_examples_build(tmp_path, name, category):
+    ann, fa = rb.run(str(EXAMPLES / f"{name}.tsv"), str(EXAMPLES / f"{name}.fasta"),
+                     str(EXAMPLES / "common_example.json"), out_dir=str(tmp_path), category=category)
+    assert Path(ann).stat().st_size and Path(fa).stat().st_size
+
+
+def test_cli_main(tmp_path, monkeypatch):
+    from ddbj_submission_tools.nuc.batch_replicon_builder import cli
+    monkeypatch.setattr(sys, "argv", ["batch_replicon_builder", str(EXAMPLES / "phage.tsv"),
+                                      str(EXAMPLES / "phage.fasta"), "-m", str(EXAMPLES / "common_example.json"),
+                                      "--category", "phage", "-o", str(tmp_path)])
+    cli.main()
+    assert (tmp_path / "phage.ann").exists()
+
+
+GAP = {"enabled": True, "linkage_evidence": "paired-ends", "min_gap_length": 10,
+       "gap_type": "within scaffold", "estimated_length": "known"}
+
+
+@pytest.mark.parametrize("with_gap", [True, False])
+def test_assembly_gap_only_when_common_json_asks(tmp_path, with_gap):
+    common = {**COMMON, **({"ASSEMBLY_GAP": [GAP]} if with_gap else {})}
+    tsv, fasta, cpath = _write(tmp_path, [phage("A1", {("_", "topology"): "circular"})],
+                               seqs={"A1": "ACGT" * 10 + "N" * 12 + "ACGT" * 10 + "NNN" + "ACGT"},
+                               common=common)
+    ann, _ = rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"))
+    rows = [line.rstrip("\n").split("\t") for line in open(ann)]
+    feats = [r[1] for r in rows if r[1]]
+    if with_gap:
+        assert feats[-2:] == ["TOPOLOGY", "assembly_gap"]
+        assert ["", "assembly_gap", "41..52", "estimated_length", "known"] in rows
+    else:
+        assert "assembly_gap" not in feats

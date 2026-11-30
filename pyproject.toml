@@ -24,6 +24,7 @@ egapx2mss         = "ddbj_submission_tools.nuc.egapx2mss.cli:main"
 mss_builder       = "ddbj_submission_tools.nuc.mss_builder.cli:main"
 mss2ff            = "ddbj_submission_tools.nuc.mss2ff.cli:main"
 batch_wgs_builder = "ddbj_submission_tools.nuc.batch_wgs_builder.cli:main"
+batch_replicon_builder = "ddbj_submission_tools.nuc.batch_replicon_builder.cli:main"
 tsa2mss           = "ddbj_submission_tools.nuc.tsa2mss.cli:main"
 ann_meta          = "ddbj_submission_tools.nuc.ann_meta.cli:main"
 # GFF -> MSS and annotation fixes

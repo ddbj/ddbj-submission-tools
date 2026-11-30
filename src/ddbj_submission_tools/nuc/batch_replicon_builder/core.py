@@ -17,7 +17,8 @@ from dataclasses import dataclass, field
 from ddbj_submission_tools.nuc.batch_wgs_builder.core import parse_tsv
 from ddbj_submission_tools.nuc.common.common_builder import create_common, create_feature
 from ddbj_submission_tools.nuc.common.fasta import parse_fasta_sequences
-from ddbj_submission_tools.nuc.common.models import _strip_trailing_commas
+from ddbj_submission_tools.nuc.common.gap_annotator import GapAnnotator, annotate_gaps
+from ddbj_submission_tools.nuc.common.models import AssemblyGapModel, _strip_trailing_commas
 from ddbj_submission_tools.nuc.common.source_builder import (_ORGANELLE_CODE, _molecule_token,
                                                              source_feature_rows)
 
@@ -145,7 +146,17 @@ def check(samples: list[Sample], category: str, identifier: str, fasta_ids: set[
     return errors
 
 
-def _entry_rows(s: Sample, category: str, identifier: str) -> list[Row]:
+def gap_annotators(common: dict) -> list[GapAnnotator]:
+    """assembly_gap rules from the common JSON's ASSEMBLY_GAP (object or list); none when absent."""
+    raw = common.get("ASSEMBLY_GAP") or []
+    cfgs = [AssemblyGapModel.model_validate(c) for c in (raw if isinstance(raw, list) else [raw])]
+    return [GapAnnotator(linkage_evidence=c.linkage_evidence, min_gap_length=c.min_gap_length,
+                         max_gap_length=c.max_gap_length, gap_type=c.gap_type,
+                         estimated_length=c.estimated_length) for c in cfgs if c.enabled]
+
+
+def _entry_rows(s: Sample, category: str, identifier: str,
+                gaps: list[GapAnnotator] = (), seq: str = "") -> list[Row]:
     rows: list[Row] = []
     if s.dblink:
         rows += create_feature("DBLINK", s.dblink)
@@ -159,20 +170,24 @@ def _entry_rows(s: Sample, category: str, identifier: str) -> list[Row]:
     rows += source_feature_rows("", "1..E", quals)
     if s.topology == "circular":
         rows.append(["", "TOPOLOGY", "", "circular", ""])
+    if gaps and seq:
+        rows += annotate_gaps(list(gaps), seq)
     rows[0][0] = s.entry
     return rows
 
 
 def build_ann(samples: list[Sample], common: dict, category: str, identifier: str,
-              hold_date: str | None = None) -> list[Row]:
-    """COMMON (SUBMITTER, REFERENCE, DATE, COMMENT) followed by one block per sample."""
+              hold_date: str | None = None, seqs: dict[str, str] | None = None) -> list[Row]:
+    """COMMON (SUBMITTER, REFERENCE, DATE, COMMENT) followed by one block per sample.
+    With ASSEMBLY_GAP in the common JSON and *seqs*, N runs get assembly_gap features."""
     head = {k: common[k] for k in ("SUBMITTER", "REFERENCE", "DATE", "COMMENT") if common.get(k)}
     if hold_date:
         head["DATE"] = {**head.get("DATE", {}), "hold_date": hold_date}
     rows = create_common(dict(sorted(head.items(), key=lambda kv: ("SUBMITTER", "REFERENCE", "DATE",
                                                                     "COMMENT").index(kv[0]))))
+    gaps = gap_annotators(common)
     for s in samples:
-        rows += _entry_rows(s, category, identifier)
+        rows += _entry_rows(s, category, identifier, gaps, (seqs or {}).get(s.entry, ""))
     return rows
 
 
@@ -190,7 +205,7 @@ def run(tsv_path: str, fasta_path: str, common_path: str, out_dir: str = ".",
     errors = check(samples, category, identifier, set(seqs))
     if errors:
         raise ValueError("\n".join(errors))
-    rows = build_ann(samples, common, category, identifier, hold_date)
+    rows = build_ann(samples, common, category, identifier, hold_date, seqs)
     prefix = prefix or os.path.splitext(os.path.basename(tsv_path))[0]
     os.makedirs(out_dir, exist_ok=True)
     out_ann = os.path.join(out_dir, prefix + ".ann")

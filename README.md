@@ -11,6 +11,7 @@ DDBJ への登録を支援する Python ツール群。現在は塩基配列（n
 | **egapx2mss** | NCBI EGAPx の出力 (ASN.1形式) を DDBJ MSS形式 (.ann / .fa) に変換 |
 | **mss_builder** | FASTA ファイルから DDBJ MSS形式ファイル (.ann / .fa) を生成 |
 | **batch_wgs_builder** | 複数ゲノムの DDBJ MSS WGS/MAG-WGS 登録ファイルを一括生成 |
+| **batch_replicon_builder** | オルガネラ・プラスミド・ウイルス・ファージの配列をまとめて 1 組の登録ファイルにする |
 | **mss2ff** | MSS アノテーションファイルから DDBJ Flat File を生成 |
 | **tsa2mss** | トランスクリプトーム (TSA) の FASTA から MSS 形式ファイルを生成 |
 | **ann_meta** | .ann の COMMON・source などのメタデータを JSON で読み書き |
@@ -18,7 +19,7 @@ DDBJ への登録を支援する Python ツール群。現在は塩基配列（n
 | **ann_fix** | ddbj-validator の指摘を .ann 上で解消 |
 | **gff_from_tool** / **gff_normalize** / **gff_repair** / **gff_validate** / **flatfile2gff** | GFF3 の変換・正準化・修復・検証（[GFF3 ツール](#gff3-ツール)） |
 
-\* **mss_builder** と **batch_wgs_builder** には生物学的注釈 (CDSなどの遺伝子アノテーション情報) を行う機能はありません。塩基配列のみを登録するためのファイルを生成します。
+\* **mss_builder**、**batch_wgs_builder**、**batch_replicon_builder** には生物学的注釈 (CDSなどの遺伝子アノテーション情報) を行う機能はありません。塩基配列のみを登録するためのファイルを生成します。
 
 #### スクリプト（python -m）
 
@@ -76,6 +77,7 @@ DDBJ への登録を支援する Python ツール群。現在は塩基配列（n
   - [TSV ファイルの形式](#tsv-ファイルの形式)
   - [common JSON ファイル](#common-json-ファイル-1)
   - [登録カテゴリ (_submission_category)](#登録カテゴリ-_submission_category)
+- [batch_replicon_builder の使い方](#batch_replicon_builder-の使い方)
 - [mss2ff の使い方](#mss2ff-の使い方)
   - [基本的な使い方](#基本的な使い方-3)
   - [オプション一覧](#オプション一覧-3)
@@ -682,6 +684,55 @@ DBLINK や source フィーチャーの情報は TSV で指定するため **DBL
 
 ---
 
+## batch_replicon_builder の使い方
+
+オルガネラ・プラスミド・ウイルス・ファージの配列を、アノテーションなし（source のみ）で、複数サンプルまとめて 1 組の `.ann` / `.fa` にします。完全長が基本で、nearly complete・partial も受け付けます。TSV の 1 行が配列 1 本です。分節ゲノムは分節ごとに 1 行書き、`source/segment` で区別します。1 サンプルが複数コンティグのドラフトは対象外です（batch_wgs_builder を使います）。
+
+```bash
+batch_replicon_builder examples/batch_replicon_builder/phage.tsv examples/batch_replicon_builder/phage.fasta \
+  --common examples/batch_replicon_builder/common_example.json -o out
+batch_replicon_builder examples/batch_replicon_builder/organelle.tsv examples/batch_replicon_builder/organelle.fasta \
+  --common examples/batch_replicon_builder/common_example.json --category organelle -o out
+```
+
+| オプション | 内容 |
+|---|---|
+| `TSV` `FASTA` | サンプル TSV と multi-FASTA（TSV の `_entry` と FASTA の ID を過不足なく対応させる） |
+| `--common`, `-m` | 共通 JSON（必須） |
+| `--category` | `organelle` / `plasmid` / `virus` / `phage`。JSON の `_sequence_category` より優先 |
+| `--out-dir`, `-o` | 出力先（既定 `.`） |
+| `--prefix` | 出力ファイル名（既定は TSV のファイル名） |
+| `--hold-date`, `-H` | 公開予定日 `YYYYMMDD`（`DATE/hold_date`） |
+
+**共通 JSON**：`SUBMITTER`、`REFERENCE`、`DATE`、`COMMENT`（全サンプル共通）、`SOURCE`（source の既定値）、`SOURCE_IDENTIFIER`（既定は virus / phage が `isolate`、ほかは `strain`）、`_sequence_category`、`ASSEMBLY_GAP`（任意。書いたときだけ N の並びに assembly_gap を付ける。形式は batch_wgs_builder と同じ）。1 回の登録は 1 種類です。
+
+**TSV**：batch_wgs_builder と同じ 2 行見出し（1 行目 feature、2 行目 qualifier）。空のセルは出力しません。
+
+| 1 行目 | 2 行目 | 内容 |
+|---|---|---|
+| `_` | `_entry` | FASTA の ID（.ann のエントリ名）。必須 |
+| `_` | `completeness` | `complete` / `nearly complete` / `partial`。必須 |
+| `_` | `topology` | `circular` / `linear`（空なら linear。circular のときだけ TOPOLOGY を出す） |
+| `DBLINK` | `project` / `biosample` / `sequence read archive` | 任意 |
+| `ST_COMMENT` | 項目名 | 任意。値があれば `tagset_id` に `Genome-Assembly-Data` を足す |
+| `source` | qualifier 名 | `mol_type`（空なら genomic DNA）、`organism`、`organelle`、`plasmid`、`segment` など |
+| `COMMENT` | `line` | 任意。`;` で複数行 |
+
+**ff_definition**（`P` は `@@[organism]@@ @@[<SOURCE_IDENTIFIER>]@@`。その行に識別名がないとき、または organism に識別名が語として含まれるとき（例 `Lactobacillus phage pLHW1` / isolate `pLHW1`）は `@@[organism]@@` だけ。`M` は mol_type から DNA / RNA）
+
+| 種類 | ff_definition |
+|---|---|
+| virus / phage | `P M, <completeness> genome` |
+| virus / phage（segment あり） | `P M, segment @@[segment]@@, <completeness> sequence` |
+| organelle | `P <mitochondrial、chloroplast など> M, <completeness> genome` |
+| plasmid | `P plasmid @@[plasmid]@@ M, <completeness> sequence` |
+
+**検査**（1 つでも当たれば何も書かずに止まります）：種類の値、organelle に `/organelle`・plasmid に `/plasmid` が必須、virus / phage に `/organelle` `/plasmid` は不可、`/segment` は virus / phage だけ、completeness と topology の値、partial かつ circular、`_entry` の重複、TSV と FASTA の ID の過不足、同じサンプル（biosample と識別名）で segment の有無が混在・segment の重複。
+
+例：[examples/batch_replicon_builder/](examples/batch_replicon_builder/)（phage、分節ウイルス、葉緑体とミトコンドリアの混在、1 株 2 プラスミド。配列は合成）
+
+---
+
 ## ann_fix の使い方
 
 gff2mss が出力した `.ann` に対して ddbj-validator が出した指摘（`validation_report.json` または `validation_report_details.txt`）を、
@@ -841,6 +892,7 @@ Python tools that help DDBJ submissions. They currently cover nucleotide sequenc
 | **egapx2mss** | Converts NCBI EGAPx output (ASN.1 format) to DDBJ MSS format (.ann / .fa) |
 | **mss_builder** | Generates DDBJ MSS files (.ann / .fa) from a single FASTA file |
 | **batch_wgs_builder** | Batch-generates DDBJ MSS WGS/MAG-WGS submission files for multiple genomes |
+| **batch_replicon_builder** | Writes organelle, plasmid, virus or phage sequences of many samples into one pair of submission files |
 | **mss2ff** | Generates DDBJ Flat Files from MSS annotation files |
 | **tsa2mss** | Generates MSS files from transcriptome (TSA) FASTA |
 | **ann_meta** | Reads and writes .ann metadata (COMMON, source, ...) as JSON |
@@ -902,6 +954,7 @@ Single-purpose check, fix and lookup scripts. They are not installed as commands
   - [TSV File Format](#tsv-file-format)
   - [Common JSON File](#common-json-file-1)
   - [Submission Categories (_submission_category)](#submission-categories-_submission_category)
+- [batch_replicon_builder Usage](#batch_replicon_builder-usage)
 - [mss2ff Usage](#mss2ff-usage)
   - [Basic Usage](#basic-usage-3)
   - [Options](#options-3)
@@ -1495,6 +1548,55 @@ For `MAG` / `MAG-WGS`, `isolate` is used by default; an explicit `SOURCE_IDENTIF
 | `environmental_sample` | Added automatically (no value) |
 
 `DBLINK` must also include a `sequence read archive` entry.
+
+---
+
+## batch_replicon_builder Usage
+
+Writes organelle, plasmid, virus or phage sequences of many samples, without annotation (source only), into one `.ann` / `.fa` pair. Complete sequences are the main use; nearly complete and partial are accepted. One TSV row is one sequence; a segmented genome is one row per segment, told apart by `source/segment`. Draft genomes of several contigs per sample are out of scope (use batch_wgs_builder).
+
+```bash
+batch_replicon_builder examples/batch_replicon_builder/phage.tsv examples/batch_replicon_builder/phage.fasta \
+  --common examples/batch_replicon_builder/common_example.json -o out
+batch_replicon_builder examples/batch_replicon_builder/organelle.tsv examples/batch_replicon_builder/organelle.fasta \
+  --common examples/batch_replicon_builder/common_example.json --category organelle -o out
+```
+
+| Option | Description |
+|---|---|
+| `TSV` `FASTA` | Sample TSV and multi-FASTA (every `_entry` in the TSV matches one FASTA ID, and vice versa) |
+| `--common`, `-m` | Common JSON (required) |
+| `--category` | `organelle` / `plasmid` / `virus` / `phage`; overrides `_sequence_category` in the JSON |
+| `--out-dir`, `-o` | Output directory (default `.`) |
+| `--prefix` | Output file name (default: the TSV file name) |
+| `--hold-date`, `-H` | Hold date `YYYYMMDD` (`DATE/hold_date`) |
+
+**Common JSON**: `SUBMITTER`, `REFERENCE`, `DATE`, `COMMENT` (for every sample), `SOURCE` (source defaults), `SOURCE_IDENTIFIER` (default `isolate` for virus / phage, `strain` otherwise), `_sequence_category`, `ASSEMBLY_GAP` (optional; only then N runs get assembly_gap features; same format as batch_wgs_builder). One submission is one category.
+
+**TSV**: the 2-row header of batch_wgs_builder (row 1 feature, row 2 qualifier). Empty cells are not written.
+
+| Row 1 | Row 2 | Meaning |
+|---|---|---|
+| `_` | `_entry` | FASTA ID (entry name in the .ann); required |
+| `_` | `completeness` | `complete` / `nearly complete` / `partial`; required |
+| `_` | `topology` | `circular` / `linear` (empty = linear; TOPOLOGY is written only for circular) |
+| `DBLINK` | `project` / `biosample` / `sequence read archive` | optional |
+| `ST_COMMENT` | item name | optional; `tagset_id` `Genome-Assembly-Data` is added when any value is given |
+| `source` | qualifier name | `mol_type` (genomic DNA when empty), `organism`, `organelle`, `plasmid`, `segment`, ... |
+| `COMMENT` | `line` | optional; `;` separates lines |
+
+**ff_definition** (`P` is `@@[organism]@@ @@[<SOURCE_IDENTIFIER>]@@`, or `@@[organism]@@` alone when the row has no identifier value or the organism name contains it as whole words, e.g. `Lactobacillus phage pLHW1` / isolate `pLHW1`; `M` is DNA or RNA from mol_type)
+
+| Category | ff_definition |
+|---|---|
+| virus / phage | `P M, <completeness> genome` |
+| virus / phage (with segment) | `P M, segment @@[segment]@@, <completeness> sequence` |
+| organelle | `P <mitochondrial, chloroplast, ...> M, <completeness> genome` |
+| plasmid | `P plasmid @@[plasmid]@@ M, <completeness> sequence` |
+
+**Checks** (any hit stops the run before anything is written): the category value; `/organelle` required for organelle and `/plasmid` for plasmid; no `/organelle` or `/plasmid` for virus / phage; `/segment` only for virus / phage; completeness and topology values; partial and circular together; duplicate `_entry`; IDs missing from the TSV or the FASTA; within one sample (biosample and identifier), rows with and without segment, or a repeated segment.
+
+Examples: [examples/batch_replicon_builder/](examples/batch_replicon_builder/) (phage, a segmented virus, mitochondria and chloroplasts together, two plasmids of one strain; synthetic sequences)
 
 ---
 

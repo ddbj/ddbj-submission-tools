@@ -1,0 +1,4 @@
+_	_	_	DBLINK	DBLINK	DBLINK	ST_COMMENT	ST_COMMENT	ST_COMMENT	source	source	source	source	source	source	source	COMMENT
+_entry	completeness	topology	project	biosample	sequence read archive	Assembly Method	Genome Coverage	Sequencing Technology	mol_type	organism	isolate	host	isolation_source	geo_loc_name	collection_date	line
+phiEX1	complete	circular	PRJDB99999	SAMD99999901	DRR999901	Velvet v. 1.2.10	500x	Illumina NovaSeq X	genomic DNA	Examplebacter phage phiEX1	phiEX1	Examplebacter testus	sewage	Japan	2025-04	
+EXP-2	nearly complete	linear							genomic DNA	Examplebacter phage	EXP-2	Examplebacter testus	sewage	Japan	2025-05	Terminal repeats are not resolved.

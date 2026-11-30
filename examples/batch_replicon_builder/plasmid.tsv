@@ -1,0 +1,4 @@
+_	_	_	DBLINK	DBLINK	source	source	source	source	source	source
+_entry	completeness	topology	project	biosample	mol_type	organism	strain	plasmid	geo_loc_name	collection_date
+pEX1	complete	circular	PRJDB99999	SAMD99999931	genomic DNA	Exampleococcus sp. EX31	EX31	pEX1	Japan	2023
+pEX2	partial	linear	PRJDB99999	SAMD99999931	genomic DNA	Exampleococcus sp. EX31	EX31	pEX2	Japan	2023
