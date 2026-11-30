@@ -363,3 +363,46 @@ def test_common_comment_in_common_and_entry_comment_added(tmp_path):
     assert "COMMENT\t\tline\tShared note." in head
     assert "COMMENT" not in a1 and "Shared note." not in a1 + a2
     assert "COMMENT\t\tline\tOnly for A2." in "A2\t" + a2
+
+
+# -- SOURCE_IDENTIFIER written empty (issue #9) -------------------------------------
+
+def _run_with(tmp_path, rows, category, **common_extra):
+    common = {**COMMON, "_sequence_category": category, **common_extra}
+    tsv, fasta, cpath = _write(tmp_path, rows, category, common=common)
+    ann, _ = rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"))
+    return open(ann).read()
+
+
+@pytest.mark.parametrize("value", ["", None])
+def test_empty_source_identifier_means_no_identifier(tmp_path, value):
+    rows = [phage("V1", {("source", "organism"): "Example virus", ("source", "isolate"): "X1",
+                         ("source", "mol_type"): "genomic RNA", ("source", "segment"): "1"}),
+            phage("P1", {("source", "organism"): "Example phage", ("source", "isolate"): "Y2"})]
+    text = _run_with(tmp_path, rows, "virus", SOURCE_IDENTIFIER=value)
+    assert "ff_definition\t@@[organism]@@ RNA, segment @@[segment]@@, complete sequence\n" in text
+    assert "ff_definition\t@@[organism]@@ DNA, complete genome\n" in text
+    assert "isolate\tX1" in text and "isolate\tY2" in text
+
+
+def test_missing_source_identifier_uses_the_category_default(tmp_path):
+    text = _run_with(tmp_path, [phage("V1", {("source", "organism"): "Example virus"})], "virus")
+    assert "ff_definition\t@@[organism]@@ @@[isolate]@@ DNA, complete genome\n" in text
+
+
+def _seg(entry, isolate, segment):
+    return phage(entry, {("DBLINK", "biosample"): "", ("source", "organism"): "Example virus",
+                         ("source", "isolate"): isolate, ("source", "segment"): segment})
+
+
+def test_no_identifier_still_groups_segments_by_isolate(tmp_path):
+    rows = [_seg("a1", "A", "1"), _seg("a2", "A", "2"), _seg("b1", "B", "1"), _seg("b2", "B", "2")]
+    common = {**COMMON, "_sequence_category": "virus", "SOURCE_IDENTIFIER": ""}
+    tsv, fasta, cpath = _write(tmp_path, rows, "virus", common=common)
+    samples = rb.read_samples(tsv, common)
+    assert rb.check(samples, "virus", "", set(rb.parse_fasta_sequences(fasta))) == []
+    dup = [_seg("a1", "A", "1"), _seg("a2", "A", "1")]
+    tsv, fasta, cpath = _write(tmp_path, dup, "virus", common=common)
+    errors = rb.check(rb.read_samples(tsv, common), "virus", "", set(rb.parse_fasta_sequences(fasta)))
+    _one(errors, "segment 1 appears more than once")
+    assert "isolate A" in errors[0]
