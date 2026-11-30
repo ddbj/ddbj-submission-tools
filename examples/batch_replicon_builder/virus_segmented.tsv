@@ -1,0 +1,6 @@
+_	_	_	DBLINK	DBLINK	source	source	source	source	source	source	source
+_entry	completeness	topology	project	biosample	mol_type	organism	isolate	segment	host	geo_loc_name	collection_date
+EXV1_S1	complete	linear	PRJDB99999	SAMD99999911	genomic RNA	Example segmented virus	EXV/1/2025	1	Homo sapiens	Japan	2025-01
+EXV1_S2	complete	linear	PRJDB99999	SAMD99999911	genomic RNA	Example segmented virus	EXV/1/2025	2	Homo sapiens	Japan	2025-01
+EXV1_S3	complete	linear	PRJDB99999	SAMD99999911	genomic RNA	Example segmented virus	EXV/1/2025	3	Homo sapiens	Japan	2025-01
+EXR1	partial	linear	PRJDB99999	SAMD99999912	genomic RNA	Example virus	EXR/1/2025		Homo sapiens	Japan	2025-02

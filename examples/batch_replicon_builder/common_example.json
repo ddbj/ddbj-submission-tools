@@ -1,0 +1,20 @@
+{
+    "SUBMITTER": {
+        "ab_name": ["Mishima,T.", "Yata,H."],
+        "contact": "Taro Mishima",
+        "email": "example@example.org",
+        "institute": "Example Institute",
+        "country": "Japan",
+        "city": "Mishima",
+        "street": "Yata 1111",
+        "zip": "411-8540"
+    },
+    "REFERENCE": [
+        {
+            "ab_name": ["Mishima,T.", "Yata,H."],
+            "status": "Unpublished",
+            "title": "Complete genome sequences of example replicons"
+        }
+    ],
+    "_sequence_category": "phage"
+}

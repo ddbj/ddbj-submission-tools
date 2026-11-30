@@ -1,0 +1,5 @@
+_	_	_	DBLINK	DBLINK	source	source	source	source	source	source
+_entry	completeness	topology	project	biosample	mol_type	organism	strain	organelle	geo_loc_name	collection_date
+EXA1_mt	complete	circular	PRJDB99999	SAMD99999921	genomic DNA	Examplea testa	EX-1	mitochondrion	Japan	2024
+EXA1_cp	complete	circular	PRJDB99999	SAMD99999921	genomic DNA	Examplea testa	EX-1	plastid:chloroplast	Japan	2024
+EXA2_mt	partial	linear	PRJDB99999	SAMD99999922	genomic DNA	Examplea testa	EX-2	mitochondrion	Japan	2024
