@@ -61,6 +61,7 @@ def ff_definition(category: str, completeness: str, source: dict, identifier: st
 
 TOPOLOGIES = ("circular", "linear")
 REQUIRED_SOURCE = ("organism", "geo_loc_name", "collection_date")
+NO_VALUE = "-"   # a TSV cell of "-" drops the common JSON default for that qualifier
 _SPLIT_DBLINK = ("biosample", "sequence read archive")
 _DBLINK_KEYS = {"sample": "biosample", "sequence_read_archive": "sequence read archive"}
 Row = list[str]
@@ -86,7 +87,8 @@ def _dblink_value(qualifier: str, value):
 
 def read_samples(tsv_path: str, common: dict) -> list[Sample]:
     """One Sample per TSV row. The common JSON's SOURCE, DBLINK and ST_COMMENT are defaults for
-    every entry; a TSV value wins over the default of the same qualifier. Empty cells are dropped."""
+    every entry; a TSV value wins over the default of the same qualifier. Empty cells are dropped
+    (the default stays); a cell of "-" drops the default for that entry."""
     common_dblink = {_DBLINK_KEYS.get(k, k): v for k, v in (common.get("DBLINK") or {}).items()}
     samples = []
     for _, row in parse_tsv(tsv_path).iterrows():
@@ -96,6 +98,10 @@ def read_samples(tsv_path: str, common: dict) -> list[Sample]:
         for (feature, qualifier), value in row.items():
             value = str(value).strip()
             if not value:
+                continue
+            if value == NO_VALUE:
+                defaults = {"DBLINK": s.dblink, "ST_COMMENT": s.st_comment, "source": s.source}
+                defaults.get(feature, {}).pop(qualifier, None)
                 continue
             if feature == "_":
                 if qualifier == "_entry":

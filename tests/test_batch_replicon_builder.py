@@ -330,3 +330,36 @@ def test_common_tagset_id_alone_writes_no_st_comment(tmp_path):
     tsv, fasta, cpath = _write(tmp_path, [phage("A1")], common=common)
     ann, _ = rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"))
     assert "ST_COMMENT" not in open(ann).read()
+
+
+def test_dash_drops_the_default(tmp_path):
+    common = {**COMMON, "_sequence_category": "phage", "DBLINK": {"project": ["PRJDB00001"]},
+              "ST_COMMENT": {"Assembly Method": "Velvet v. 1.2"},
+              "SOURCE": {"host": "Examplebacter testus", "geo_loc_name": "Japan"}}
+    rows = [phage("A1"), phage("A2", {("DBLINK", "project"): "-", ("ST_COMMENT", "Assembly Method"): "-",
+                                      ("source", "host"): "-"})]
+    tsv, fasta, cpath = _write(tmp_path, rows, common=common)
+    ann, _ = rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"))
+    a1, a2 = open(ann).read().split("\nA2\t")
+    assert "PRJDB00001" in a1 and "Velvet" in a1 and "Examplebacter testus" in a1
+    assert "PRJDB00001" not in a2 and "ST_COMMENT" not in a2 and "host" not in a2
+    assert "geo_loc_name\tJapan" in a2
+
+
+def test_dash_on_a_required_qualifier_writes_it_empty(tmp_path, capsys):
+    tsv, fasta, cpath = _write(tmp_path, [phage("A1", {("source", "collection_date"): "-"})])
+    ann, _ = rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"))
+    assert "collection_date\t\n" in open(ann).read()
+    assert "collection_date" in capsys.readouterr().err
+
+
+def test_common_comment_in_common_and_entry_comment_added(tmp_path):
+    common = {**COMMON, "_sequence_category": "phage", "COMMENT": {"line": ["Shared note."]}}
+    rows = [phage("A1"), phage("A2", {("COMMENT", "line"): "Only for A2."})]
+    tsv, fasta, cpath = _write(tmp_path, rows, common=common)
+    ann, _ = rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"))
+    head, rest = open(ann).read().split("\nA1\t", 1)
+    a1, a2 = rest.split("\nA2\t")
+    assert "COMMENT\t\tline\tShared note." in head
+    assert "COMMENT" not in a1 and "Shared note." not in a1 + a2
+    assert "COMMENT\t\tline\tOnly for A2." in "A2\t" + a2
