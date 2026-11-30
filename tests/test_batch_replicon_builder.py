@@ -62,7 +62,8 @@ def phage(entry="A1", extra=None):
     row = {("_", "_entry"): entry, ("_", "completeness"): "complete", ("_", "topology"): "linear",
            ("DBLINK", "biosample"): f"SAMD000000{entry[-1]}",
            ("source", "mol_type"): "genomic DNA", ("source", "organism"): f"Example phage {entry}",
-           ("source", "isolate"): entry}
+           ("source", "isolate"): entry, ("source", "geo_loc_name"): "Japan",
+           ("source", "collection_date"): "2025-01"}
     row.update(extra or {})
     return row
 
@@ -284,3 +285,20 @@ def test_duplicate_fasta_id_is_an_error(tmp_path):
         fh.write(">T4\nGGGG\n")
     with pytest.raises(ValueError, match="more than once in the FASTA"):
         rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"))
+
+
+@pytest.mark.parametrize("qualifier", ["organism", "geo_loc_name", "collection_date"])
+def test_required_source_qualifiers(tmp_path, qualifier):
+    _one(errors_for(tmp_path, [phage("A1", {("source", qualifier): ""})]), qualifier)
+
+
+def test_required_qualifier_from_common_source_is_enough(tmp_path):
+    common = {**COMMON, "SOURCE": {"geo_loc_name": "Japan"}, "_sequence_category": "phage"}
+    tsv, fasta, cpath = _write(tmp_path, [phage("A1", {("source", "geo_loc_name"): ""})], common=common)
+    ann, _ = rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"))
+    assert "geo_loc_name\tJapan" in open(ann).read()
+
+
+def test_tagset_id_alone_writes_no_st_comment(tmp_path):
+    ann = _build(tmp_path, [phage("A1", {("ST_COMMENT", "tagset_id"): "Genome-Assembly-Data"})])
+    assert "ST_COMMENT" not in _entries(ann)["A1"]
