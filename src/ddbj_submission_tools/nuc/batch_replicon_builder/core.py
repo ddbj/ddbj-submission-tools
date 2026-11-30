@@ -59,6 +59,7 @@ def ff_definition(category: str, completeness: str, source: dict, identifier: st
 
 
 TOPOLOGIES = ("circular", "linear")
+REQUIRED_SOURCE = ("organism", "geo_loc_name", "collection_date")
 _SPLIT_DBLINK = ("biosample", "sequence read archive")
 Row = list[str]
 
@@ -132,6 +133,9 @@ def check(samples: list[Sample], category: str, identifier: str, fasta_ids) -> l
         elif s.topology == "circular" and s.completeness == "partial":
             errors.append(f"{e}: a partial sequence cannot be circular")
         src = s.source
+        for q in REQUIRED_SOURCE:
+            if not src.get(q):
+                errors.append(f"{e}: source/{q} is required")
         if category == "organelle" and not src.get("organelle"):
             errors.append(f"{e}: source/organelle is required for organelle sequences")
         if category == "plasmid" and not src.get("plasmid"):
@@ -177,7 +181,7 @@ def _entry_rows(s: Sample, category: str, identifier: str,
         rows += create_feature("DBLINK", s.dblink)
     if s.comments:
         rows += create_feature("COMMENT", {"line": s.comments})
-    if s.st_comment:
+    if set(s.st_comment) - {"tagset_id"}:
         rows += create_feature("ST_COMMENT", {"tagset_id": "Genome-Assembly-Data", **s.st_comment})
     quals = {"mol_type": s.source.get("mol_type") or "genomic DNA",
              "ff_definition": ff_definition(category, s.completeness, s.source, identifier)}
