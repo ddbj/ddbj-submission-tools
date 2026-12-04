@@ -146,7 +146,7 @@ def main() -> None:
     base        = out_dir / out_prefix
     out_tbl     = str(base) + ".tbl"
     out_fsa_raw = str(base) + "_raw.fa"
-    out_fsa     = str(base) + ".fa"
+    out_fsa     = str(base) + ".fasta"
     out_ann     = str(base) + ".ann"
 
     # ── Ensure tools (skip when both files are pre-supplied) ──────────────
@@ -178,9 +178,9 @@ def main() -> None:
         fsa_source = os.path.abspath(args.fsa)
         fsa_preexisted = True
         if fsa_source == out_fsa:
-            print(f"[step 2/3] Using provided .fa: {out_fsa}", file=sys.stderr)
+            print(f"[step 2/3] Using provided FASTA: {out_fsa}", file=sys.stderr)
         else:
-            print(f"[step 2/3] Copying provided .fa to output location ...", file=sys.stderr)
+            print(f"[step 2/3] Copying provided FASTA to output location ...", file=sys.stderr)
             shutil.copy2(fsa_source, out_fsa)
     else:
         fsa_preexisted = os.path.exists(out_fsa)

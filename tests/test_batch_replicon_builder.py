@@ -197,7 +197,7 @@ def test_run_writes_one_pair(tmp_path):
     tsv, fasta, cpath = _write(tmp_path, rows, "organelle",
                                seqs={"C1": "AAAA", "M2": "CCCC", "M1": "GGGG"})
     ann, fa = rb.run(tsv, fasta, cpath, out_dir=str(tmp_path / "out"))
-    assert ann.endswith("out/samples.ann") and fa.endswith("out/samples.fa")
+    assert ann.endswith("out/samples.ann") and fa.endswith("out/samples.fasta")
     assert open(fa).read() == ">M1\ngggg\n//\n>C1\naaaa\n//\n>M2\ncccc\n//\n"
     assert "chloroplast DNA, complete genome" in open(ann).read()
 

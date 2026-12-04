@@ -8,8 +8,8 @@ DDBJ への登録を支援する Python ツール群。現在は塩基配列（n
 
 | ツール | 概要 |
 |---|---|
-| **egapx2mss** | NCBI EGAPx の出力 (ASN.1形式) を DDBJ MSS形式 (.ann / .fa) に変換 |
-| **mss_builder** | FASTA ファイルから DDBJ MSS形式ファイル (.ann / .fa) を生成 |
+| **egapx2mss** | NCBI EGAPx の出力 (ASN.1形式) を DDBJ MSS形式 (.ann / .fasta) に変換 |
+| **mss_builder** | FASTA ファイルから DDBJ MSS形式ファイル (.ann / .fasta) を生成 |
 | **batch_wgs_builder** | 複数ゲノムの DDBJ MSS WGS/MAG-WGS 登録ファイルを一括生成 |
 | **batch_replicon_builder** | オルガネラ・プラスミド・ウイルス・ファージの配列をまとめて 1 組の登録ファイルにする |
 | **mss2ff** | MSS アノテーションファイルから DDBJ Flat File を生成 |
@@ -62,7 +62,7 @@ DDBJ への登録を支援する Python ツール群。現在は塩基配列（n
 - [egapx2mss の使い方](#egapx2mss-の使い方)
   - [基本的な使い方](#基本的な使い方)
   - [オプション一覧](#オプション一覧)
-  - [.tbl / .fa から直接変換する](#tbl--fa-から直接変換する)
+  - [.tbl / .fasta から直接変換する](#tbl--fasta-から直接変換する)
   - [common JSON ファイル](#common-json-ファイル)
   - [Sequence role ファイル (--sequence_roles)](#sequence-role-ファイル---sequence_roles)
   - [注意点](#注意点)
@@ -173,12 +173,12 @@ common JSON や sequence role ファイルが読めないときは、`Error: fai
 
 ## egapx2mss の使い方
 
-NCBI EGAPx が出力する ASN.1 ファイルを DDBJ MSS 形式の `.ann` / `.fa` ファイルに変換します。
+NCBI EGAPx が出力する ASN.1 ファイルを DDBJ MSS 形式の `.ann` / `.fasta` ファイルに変換します。
 
 ### 基本的な使い方
 
 ```bash
-# 通常変換（出力は input.ann / input.fa）
+# 通常変換（出力は input.ann / input.fasta）
 egapx2mss input.asn --common examples/egapx2mss/common_example.json
 
 # 出力ディレクトリとファイル名を指定
@@ -189,7 +189,7 @@ egapx2mss input.asn \
 ```
 
 デフォルトでは入力ファイルと同じディレクトリに、入力ファイル名（拡張子なし）をプレフィックスとして出力します。
-上記2番目の例では `results/output.ann` と `results/output.fa` が生成されます。
+上記2番目の例では `results/output.ann` と `results/output.fasta` が生成されます。
 
 ### オプション一覧
 
@@ -207,16 +207,16 @@ egapx2mss input.asn \
 | `--keep-tmp` | 中間ファイル (.tbl, raw FASTA) を削除せず保持する |
 | `--tbl` | 既存の NCBI feature table (.tbl) を直接指定（step 1/3 をスキップ） |
 | `--fsa` | 既存の FASTA ファイル (.fa/.fsa) を直接指定（step 2/3 をスキップ） |
-| `--preconvert-only` | step 1/3・2/3 のみ実行して終了（.tbl と .fa を生成） |
+| `--preconvert-only` | step 1/3・2/3 のみ実行して終了（.tbl と .fasta を生成） |
 
-### .tbl / .fa から直接変換する
+### .tbl / .fasta から直接変換する
 
 `--tbl` と `--fsa` を両方指定すると、ASN.1 ファイルを省略して既存の中間ファイルから step 3/3（MSS アノテーション変換）のみ実行できます。
 この場合 `asn2gb` / `asn2fsa` のダウンロード・実行は不要です。
 
 ```bash
-# step 3/3 だけ実行（既存の .tbl と .fa を使用）
-egapx2mss --tbl input.tbl --fsa input.fa \
+# step 3/3 だけ実行（既存の .tbl と .fasta を使用）
+egapx2mss --tbl input.tbl --fsa input.fasta \
   --common common_example.json \
   --outdir results/ --prefix output
 ```
@@ -224,11 +224,11 @@ egapx2mss --tbl input.tbl --fsa input.fa \
 また、`--preconvert-only` を使うと step 1/3・2/3 だけ実行して止めることができます。
 
 ```bash
-# step 1/3・2/3 だけ実行（.tbl と .fa を生成して終了）
+# step 1/3・2/3 だけ実行（.tbl と .fasta を生成して終了）
 egapx2mss input.asn --preconvert-only --outdir tmp/
 ```
 
-同じ入力に対して再実行した場合、既に生成済みの `.tbl` や `.fa` が存在するステップは自動的にスキップされます。
+同じ入力に対して再実行した場合、既に生成済みの `.tbl` や `.fasta` が存在するステップは自動的にスキップされます。
 
 ### common JSON ファイル
 
@@ -463,7 +463,7 @@ EGAPx が出力する ASN.1 ファイルには複数の `Seq-entry ::=` ブロ�
 
 ## mss_builder の使い方
 
-FASTA ファイルから DDBJ MSS 形式の `.ann` / `.fa` ファイルを生成します。
+FASTA ファイルから DDBJ MSS 形式の `.ann` / `.fasta` ファイルを生成します。
 遺伝子アノテーションを含まない WGS コンティグ登録や、染色体・オルガネラを指定した complete genome 登録に使用します。
 
 ### 基本的な使い方
@@ -514,7 +514,7 @@ common JSON の形式は [egapx2mss と同じ](#common-json-ファイル)です�
 
 ## tsa2mss の使い方
 
-トランスクリプトームアセンブリの FASTA と common JSON から、TSA（Transcriptome Shotgun Assembly）の MSS 登録ファイル（`.ann` / `.fa`）を作ります。
+トランスクリプトームアセンブリの FASTA と common JSON から、TSA（Transcriptome Shotgun Assembly）の MSS 登録ファイル（`.ann` / `.fasta`）を作ります。
 対応するのは READ ARCHIVE（DRA/SRA の Run）を DBLINK で引用する TSA だけです。EST を PRIMARY 行で引用する TSA には対応していません。
 `--meta` を付けるとメタトランスクリプトームアセンブリとして扱います。
 
@@ -542,7 +542,7 @@ tsa2mss transcripts.fa --common examples/tsa2mss/common_meta_tsa.json --meta -o 
 
 ## batch_wgs_builder の使い方
 
-サンプルリスト TSV と common JSON を入力とし、複数ゲノムの DDBJ MSS WGS/MAG-WGS 登録ファイル（`.ann` / `.fa`）を一括生成します。
+サンプルリスト TSV と common JSON を入力とし、複数ゲノムの DDBJ MSS WGS/MAG-WGS 登録ファイル（`.ann` / `.fasta`）を一括生成します。
 
 ### 基本的な使い方
 
@@ -558,7 +558,7 @@ batch_wgs_builder sample_list_MAG-WGS.tsv \
   --out-dir output_dir
 ```
 
-出力ファイルは `{biosample}_{SOURCE_IDENTIFIER の値}.ann` / `.fa` という名前になります。共通 JSON の `SOURCE_IDENTIFIER` に指定した qualifier（`strain`、`cultivar` など）の値を使います。`SOURCE_IDENTIFIER` が無いときは `strain`、無ければ `isolate` の値を使い、その行に値が無ければ `NO_IDENTIFIER` になります。
+出力ファイルは `{biosample}_{SOURCE_IDENTIFIER の値}.ann` / `.fasta` という名前になります。共通 JSON の `SOURCE_IDENTIFIER` に指定した qualifier（`strain`、`cultivar` など）の値を使います。`SOURCE_IDENTIFIER` が無いときは `strain`、無ければ `isolate` の値を使い、その行に値が無ければ `NO_IDENTIFIER` になります。
 
 ### オプション一覧
 
@@ -686,7 +686,7 @@ DBLINK や source フィーチャーの情報は TSV で指定するため **DBL
 
 ## batch_replicon_builder の使い方
 
-オルガネラ・プラスミド・ウイルス・ファージの配列を、アノテーションなし（source のみ）で、複数サンプルまとめて 1 組の `.ann` / `.fa` にします。完全長が基本で、nearly complete・partial も受け付けます。TSV の 1 行が配列 1 本です。分節ゲノムは分節ごとに 1 行書き、`source/segment` で区別します。1 サンプルが複数コンティグのドラフトは対象外です（batch_wgs_builder を使います）。
+オルガネラ・プラスミド・ウイルス・ファージの配列を、アノテーションなし（source のみ）で、複数サンプルまとめて 1 組の `.ann` / `.fasta` にします。完全長が基本で、nearly complete・partial も受け付けます。TSV の 1 行が配列 1 本です。分節ゲノムは分節ごとに 1 行書き、`source/segment` で区別します。1 サンプルが複数コンティグのドラフトは対象外です（batch_wgs_builder を使います）。
 
 ```bash
 batch_replicon_builder examples/batch_replicon_builder/phage.tsv examples/batch_replicon_builder/phage.fasta \
@@ -891,8 +891,8 @@ Python tools that help DDBJ submissions. They currently cover nucleotide sequenc
 
 | Tool | Description |
 |---|---|
-| **egapx2mss** | Converts NCBI EGAPx output (ASN.1 format) to DDBJ MSS format (.ann / .fa) |
-| **mss_builder** | Generates DDBJ MSS files (.ann / .fa) from a single FASTA file |
+| **egapx2mss** | Converts NCBI EGAPx output (ASN.1 format) to DDBJ MSS format (.ann / .fasta) |
+| **mss_builder** | Generates DDBJ MSS files (.ann / .fasta) from a single FASTA file |
 | **batch_wgs_builder** | Batch-generates DDBJ MSS WGS/MAG-WGS submission files for multiple genomes |
 | **batch_replicon_builder** | Writes organelle, plasmid, virus or phage sequences of many samples into one pair of submission files |
 | **mss2ff** | Generates DDBJ Flat Files from MSS annotation files |
@@ -941,7 +941,7 @@ Single-purpose check, fix and lookup scripts. They are not installed as commands
 - [egapx2mss Usage](#egapx2mss-usage)
   - [Basic Usage](#basic-usage)
   - [Options](#options)
-  - [Converting from .tbl / .fa directly](#converting-from-tbl--fa-directly)
+  - [Converting from .tbl / .fasta directly](#converting-from-tbl--fasta-directly)
   - [Common JSON File](#common-json-file)
   - [Sequence Role File (--sequence_roles)](#sequence-role-file---sequence_roles)
   - [Important Notes](#important-notes)
@@ -1052,12 +1052,12 @@ If the common JSON or sequence role file cannot be read, gff2mss exits with `Err
 
 ## egapx2mss Usage
 
-Converts ASN.1 files produced by NCBI EGAPx into DDBJ MSS format `.ann` / `.fa` files.
+Converts ASN.1 files produced by NCBI EGAPx into DDBJ MSS format `.ann` / `.fasta` files.
 
 ### Basic Usage
 
 ```bash
-# Basic conversion (output: input.ann / input.fa)
+# Basic conversion (output: input.ann / input.fasta)
 egapx2mss input.asn --common examples/egapx2mss/common_example.json
 
 # Specify output directory and filename
@@ -1068,7 +1068,7 @@ egapx2mss input.asn \
 ```
 
 By default, output files are written to the same directory as the input file, using the input basename as the prefix.
-The second example above produces `results/output.ann` and `results/output.fa`.
+The second example above produces `results/output.ann` and `results/output.fasta`.
 
 ### Options
 
@@ -1086,16 +1086,16 @@ The second example above produces `results/output.ann` and `results/output.fa`.
 | `--keep-tmp` | Keep intermediate files (.tbl, raw FASTA) |
 | `--tbl` | Pre-existing NCBI feature table (.tbl); skips step 1/3 |
 | `--fsa` | Pre-existing FASTA file (.fa/.fsa); skips step 2/3 |
-| `--preconvert-only` | Run steps 1/3 and 2/3 only (generate .tbl and .fa, then stop) |
+| `--preconvert-only` | Run steps 1/3 and 2/3 only (generate .tbl and .fasta, then stop) |
 
-### Converting from .tbl / .fa directly
+### Converting from .tbl / .fasta directly
 
 When both `--tbl` and `--fsa` are provided, the ASN.1 input file can be omitted.
 Only step 3/3 (MSS annotation conversion) is executed, and `asn2gb` / `asn2fsa` are not needed.
 
 ```bash
-# Run step 3/3 only using existing .tbl and .fa files
-egapx2mss --tbl input.tbl --fsa input.fa \
+# Run step 3/3 only using existing .tbl and .fasta files
+egapx2mss --tbl input.tbl --fsa input.fasta \
   --common common_example.json \
   --outdir results/ --prefix output
 ```
@@ -1103,7 +1103,7 @@ egapx2mss --tbl input.tbl --fsa input.fa \
 You can also run only steps 1/3 and 2/3 using `--preconvert-only`:
 
 ```bash
-# Generate .tbl and .fa without MSS conversion
+# Generate .tbl and .fasta without MSS conversion
 egapx2mss input.asn --preconvert-only --outdir tmp/
 ```
 
@@ -1338,7 +1338,7 @@ While `asn2gb` supports this format natively, `asn2fsa` does not.
 
 ## mss_builder Usage
 
-Generates DDBJ MSS format `.ann` / `.fa` files from a FASTA file.
+Generates DDBJ MSS format `.ann` / `.fasta` files from a FASTA file.
 Use this for WGS contig submissions without gene annotations, or for complete genome submissions with chromosome/organelle assignments.
 
 ### Basic Usage
@@ -1389,7 +1389,7 @@ The common JSON format is the [same as egapx2mss](#common-json-file).
 
 ## tsa2mss Usage
 
-Creates DDBJ MSS TSA (Transcriptome Shotgun Assembly) submission files (`.ann` / `.fa`) from a transcript assembly FASTA and a common JSON.
+Creates DDBJ MSS TSA (Transcriptome Shotgun Assembly) submission files (`.ann` / `.fasta`) from a transcript assembly FASTA and a common JSON.
 Only TSA citing a READ ARCHIVE (DRA/SRA runs in DBLINK) is supported; EST-based TSA with PRIMARY lines is not.
 `--meta` handles metatranscriptome assemblies.
 
@@ -1417,7 +1417,7 @@ Output:
 
 ## batch_wgs_builder Usage
 
-Batch-generates DDBJ MSS WGS/MAG-WGS submission files (`.ann` / `.fa`) for multiple genomes from a sample list TSV and a common JSON file.
+Batch-generates DDBJ MSS WGS/MAG-WGS submission files (`.ann` / `.fasta`) for multiple genomes from a sample list TSV and a common JSON file.
 
 ### Basic Usage
 
@@ -1428,7 +1428,7 @@ batch_wgs_builder sample_list_WGS.tsv \
   --out-dir output_dir
 ```
 
-Output files are named `{biosample}_{value}.ann` / `.fa`, where the value is that of the qualifier named by `SOURCE_IDENTIFIER` in the common JSON (`strain`, `cultivar`, ...). Without `SOURCE_IDENTIFIER`, `strain` (or else `isolate`) is used; a sample with no value gets `NO_IDENTIFIER`.
+Output files are named `{biosample}_{value}.ann` / `.fasta`, where the value is that of the qualifier named by `SOURCE_IDENTIFIER` in the common JSON (`strain`, `cultivar`, ...). Without `SOURCE_IDENTIFIER`, `strain` (or else `isolate`) is used; a sample with no value gets `NO_IDENTIFIER`.
 
 ### Options
 
@@ -1555,7 +1555,7 @@ For `MAG` / `MAG-WGS`, `isolate` is used by default; an explicit `SOURCE_IDENTIF
 
 ## batch_replicon_builder Usage
 
-Writes organelle, plasmid, virus or phage sequences of many samples, without annotation (source only), into one `.ann` / `.fa` pair. Complete sequences are the main use; nearly complete and partial are accepted. One TSV row is one sequence; a segmented genome is one row per segment, told apart by `source/segment`. Draft genomes of several contigs per sample are out of scope (use batch_wgs_builder).
+Writes organelle, plasmid, virus or phage sequences of many samples, without annotation (source only), into one `.ann` / `.fasta` pair. Complete sequences are the main use; nearly complete and partial are accepted. One TSV row is one sequence; a segmented genome is one row per segment, told apart by `source/segment`. Draft genomes of several contigs per sample are out of scope (use batch_wgs_builder).
 
 ```bash
 batch_replicon_builder examples/batch_replicon_builder/phage.tsv examples/batch_replicon_builder/phage.fasta \

@@ -51,7 +51,7 @@ def main() -> None:
     in_path = Path(args.input).resolve()
     out_prefix, out_dir = resolve_output(args, in_path)
     out_dir.mkdir(parents=True, exist_ok=True)
-    out_fsa = str(out_dir / out_prefix) + ".fa"
+    out_fsa = str(out_dir / out_prefix) + ".fasta"
     out_ann = str(out_dir / out_prefix) + ".ann"
 
     try:
