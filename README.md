@@ -32,9 +32,11 @@ DDBJ への登録を支援する Python ツール群。現在は塩基配列（n
 | `check.short_complete_cds` | 指定したアミノ酸長より短い complete の CDS を挙げる |
 | `check.strain` | 保存機関のコードで始まる strain を確かめる（NCBI の `coll_dump.txt` を `--coll-dump` で渡す） |
 | `check.rrna` / `check.trna` | rRNA・tRNA の配列を FASTA で取り出し、名前を確かめる |
+| `check.file_format` | .ann と FASTA の文字コード（BOM・UTF-16・UTF-8 でないバイト・非 ASCII）、改行コード（CRLF・混在）、.ann の値の余分な二重引用符と前後の空白を調べる。validator は ANN0180 で黙って直すので、編集したファイルと登録されるファイルが食い違わないよう、先に確かめる |
 | `check.review` | .ann を見直し、確かめるべき項目を挙げる |
 | `check.ann_set` | 1 件の登録に属する複数の .ann をまとめて要約する |
 | `fix.assembly_gap` | assembly_gap のない N の連続に assembly_gap を足す |
+| `fix.file_format` | `check.file_format` が見つけた BOM・CRLF・値の余分な引用符・前後の空白を直す（`--dry-run`、`--outdir`、`--in-place`）。UTF-16・UTF-8 でないバイト・非 ASCII・単独の引用符は直さず報告する |
 | `fix.edit` | JSON の規則で .ann をまとめて編集する |
 | `fix.partial_ends` | 開始/終止コドンのない CDS の端と、CDS と同じ位置で終わる mRNA の端を partial（`<` `>`）にする。コドンは transl_table（なければ 1）による |
 | `fix.derivable_features` | 真核生物の核ゲノムで、mRNA と CDS から導ける exon・intron・5'UTR・3'UTR を削除する（記載しても誤りではないので、登録者に確かめてから使う。ウイルス・オルガネラは対象外） |
