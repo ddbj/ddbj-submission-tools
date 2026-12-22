@@ -35,6 +35,8 @@ gff_from_tool     = "ddbj_submission_tools.nuc.ddbj_gff.tools.cli:main"
 gff_normalize     = "ddbj_submission_tools.nuc.ddbj_gff.normalize.cli:main"
 gff_repair        = "ddbj_submission_tools.nuc.ddbj_gff.repair.cli:main"
 gff_validate      = "ddbj_submission_tools.nuc.ddbj_gff.validate.cli:main"
+gff_rename_ids    = "ddbj_submission_tools.nuc.ddbj_gff.rename_ids:main"
+gff_check_accessions = "ddbj_submission_tools.nuc.ddbj_gff.check_accessions:main"
 flatfile2gff      = "ddbj_submission_tools.nuc.ddbj_gff.flatfile.cli:main"
 
 [tool.hatch.build.targets.wheel]
