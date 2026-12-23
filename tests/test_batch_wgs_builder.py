@@ -69,7 +69,7 @@ def test_run_names_files_by_the_source_identifier(tmp_path):
     open(common, "w").write(json.dumps(common_json))
     out = tmp_path / "out"
     run(tsv, common, str(out), submission_category="WGS")
-    assert sorted(p.name for p in out.iterdir()) == ["SAMD00000001_Koshihikari.ann", "SAMD00000001_Koshihikari.fa"]
+    assert sorted(p.name for p in out.iterdir()) == ["SAMD00000001_Koshihikari.ann", "SAMD00000001_Koshihikari.fasta"]
 
 
 @pytest.mark.parametrize("common_comment,expected_head", [
@@ -93,7 +93,7 @@ def test_run_writes_safe_names(tmp_path):
     tsv, common = _write_inputs(tmp_path, [{"biosample": "SAMD00000001", "strain": "L2/434/Bu"}])
     out = tmp_path / "out"
     run(tsv, common, str(out), submission_category="WGS")
-    assert sorted(os.listdir(out)) == ["SAMD00000001_L2_434_Bu.ann", "SAMD00000001_L2_434_Bu.fa"]
+    assert sorted(os.listdir(out)) == ["SAMD00000001_L2_434_Bu.ann", "SAMD00000001_L2_434_Bu.fasta"]
 
 
 def test_run_stops_before_writing_when_names_collide(tmp_path):

@@ -200,7 +200,7 @@ def process_sample(
     prefix = _output_prefix(out_dir, common_json)
     os.makedirs(out_dir, exist_ok=True)
     out_ann = prefix + ".ann"
-    out_fa = prefix + ".fa"
+    out_fa = prefix + ".fasta"
 
     with open(out_ann, "w") as f:
         for row in ann_rows:

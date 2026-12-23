@@ -24,7 +24,7 @@ def test_tsa(monkeypatch, tmp_path):
     assert "ff_definition\t@@[organism]@@ @@[strain]@@ RNA, @@[submitter_seqid]@@\n" in ann
     assert "ENV" not in ann and "environmental_sample" not in ann
     assert "contig2\tassembly_gap\t22..31\testimated_length\tknown\n" in ann
-    assert (tmp_path / "out.fa").read_text().count("//") == 2
+    assert (tmp_path / "out.fasta").read_text().count("//") == 2
 
 
 def test_meta_tsa(monkeypatch, tmp_path):

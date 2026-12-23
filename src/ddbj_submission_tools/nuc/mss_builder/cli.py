@@ -75,7 +75,7 @@ def main() -> None:
     out_prefix, out_dir = resolve_output(args, ref_path)
     out_dir.mkdir(parents=True, exist_ok=True)
     base    = out_dir / out_prefix
-    out_fsa = str(base) + ".fa"
+    out_fsa = str(base) + ".fasta"
     out_ann = str(base) + ".ann"
 
     # ── Load optional metadata ────────────────────────────────────────────────
@@ -97,7 +97,7 @@ def main() -> None:
     print("[step 1/2] Writing clean FASTA with '//' separators ...", file=sys.stderr)
     if os.path.abspath(fasta_path) == out_fsa:
         # Input and output are the same path — use a temp file to avoid clobbering
-        tmp_fd, tmp_path = tempfile.mkstemp(suffix=".fa", prefix="mss_builder_")
+        tmp_fd, tmp_path = tempfile.mkstemp(suffix=".fasta", prefix="mss_builder_")
         os.close(tmp_fd)
         try:
             write_clean_fasta(fasta_path, tmp_path)

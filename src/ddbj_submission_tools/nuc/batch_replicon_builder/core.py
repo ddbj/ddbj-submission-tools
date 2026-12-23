@@ -260,7 +260,7 @@ def run(tsv_path: str, fasta_path: str, common_path: str, out_dir: str = ".",
     prefix = prefix or os.path.splitext(os.path.basename(tsv_path))[0]
     os.makedirs(out_dir, exist_ok=True)
     out_ann = os.path.join(out_dir, prefix + ".ann")
-    out_fa = os.path.join(out_dir, prefix + ".fa")
+    out_fa = os.path.join(out_dir, prefix + ".fasta")
     with open(out_ann, "w") as fh:
         fh.writelines("\t".join(r) + "\n" for r in rows)
     with open(out_fa, "w") as fh:
