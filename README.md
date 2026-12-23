@@ -17,7 +17,7 @@ DDBJ への登録を支援する Python ツール群。現在は塩基配列（n
 | **ann_meta** | .ann の COMMON・source などのメタデータを JSON で読み書き |
 | **gff2mss** | 正準 INSDC GFF3 + FASTA から MSS 形式ファイルを生成 |
 | **ann_fix** | ddbj-validator の指摘を .ann 上で解消 |
-| **gff_from_tool** / **gff_normalize** / **gff_repair** / **gff_validate** / **flatfile2gff** | GFF3 の変換・正準化・修復・検証（[GFF3 ツール](#gff3-ツール)） |
+| **gff_from_tool** / **gff_normalize** / **gff_repair** / **gff_validate** / **gff_rename_ids** / **gff_check_accessions** / **flatfile2gff** | GFF3 の変換・正準化・修復・検証（[GFF3 ツール](#gff3-ツール)） |
 
 \* **mss_builder**、**batch_wgs_builder**、**batch_replicon_builder** には生物学的注釈 (CDSなどの遺伝子アノテーション情報) を行う機能はありません。塩基配列のみを登録するためのファイルを生成します。
 
@@ -111,6 +111,8 @@ podman run --rm -it -v $(pwd):/data ghcr.io/ddbj/ddbj-submission-tools:<version>
 | `gff_normalize` | INSDC 準拠の正準 GFF3 に整える |
 | `gff_repair` | CDS の内部終止コドンなどを修復する |
 | `gff_validate` | INSDC / SO のプロファイルで検査する |
+| `gff_rename_ids --gff A.gff3 B.gff3 --out merged.gff3 --map map.tsv` | 複数の GFF3 をまとめ、ID を `chr1_gene12-mRNA2-exon3` の形に付け直す。番号は gene が配列ごとに座標の順、その下は親ごとに転写の向きの順。1 つの mRNA の CDS の行はすべて同じ ID（`...-CDS1`）。書き換えるのは ID・Parent・Derives_from だけ。`--map` は新旧 ID の対応表（TSV） |
+| `gff_check_accessions A.gff3 ...` | ID・Name・Dbxref に他のデータベース（RefSeq、Ensembl、INSDC、UniProt、NCBI Gene の LOC など）のアクセッションがないか調べ、TSV で出す。見つかれば終了コード 1 |
 | `flatfile2gff` | DDBJ フラットファイルを GFF3 に変換する |
 
 ---
@@ -900,7 +902,7 @@ Python tools that help DDBJ submissions. They currently cover nucleotide sequenc
 | **ann_meta** | Reads and writes .ann metadata (COMMON, source, ...) as JSON |
 | **gff2mss** | Generates MSS files from canonical INSDC GFF3 + FASTA |
 | **ann_fix** | Resolves ddbj-validator findings in the .ann |
-| **gff_from_tool** / **gff_normalize** / **gff_repair** / **gff_validate** / **flatfile2gff** | GFF3 conversion, canonicalization, repair and validation ([GFF3 tools](#gff3-tools)) |
+| **gff_from_tool** / **gff_normalize** / **gff_repair** / **gff_validate** / **gff_rename_ids** / **gff_check_accessions** / **flatfile2gff** | GFF3 conversion, canonicalization, repair and validation ([GFF3 tools](#gff3-tools)) |
 
 #### Scripts (python -m)
 
@@ -990,6 +992,8 @@ See `<command> --help` for the options of each tool.
 | `gff_normalize` | Canonicalizes GFF3 to INSDC conventions |
 | `gff_repair` | Repairs CDS issues such as internal stop codons |
 | `gff_validate` | Checks GFF3 against INSDC / SO profiles |
+| `gff_rename_ids --gff A.gff3 B.gff3 --out merged.gff3 --map map.tsv` | Merges GFF3 files and gives every feature an ID like `chr1_gene12-mRNA2-exon3`: genes numbered per seqid in coordinate order, lower levels per parent in transcription order. All CDS rows of one mRNA share one ID (`...-CDS1`). Only ID, Parent and Derives_from change. `--map` writes an old -> new ID table (TSV) |
+| `gff_check_accessions A.gff3 ...` | Lists other databases' accessions (RefSeq, Ensembl, INSDC, UniProt, NCBI Gene LOC, ...) in ID, Name and Dbxref as TSV. Exit status 1 when any is found |
 | `flatfile2gff` | Converts a DDBJ flat file to GFF3 |
 
 ---
