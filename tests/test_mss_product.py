@@ -52,3 +52,24 @@ def test_load_product_map_reads_tsv(tmp_path):
     p.write_text("g1.t1\ttubulin\ng1\ttubulin\n", encoding="utf-8")
     m = load_product_map(str(p))
     assert m == {"g1.t1": "tubulin", "g1": "tubulin"}
+
+
+def _with_cds(mrna, cds_id="cds1", product=None):
+    attr = {"product": [product]} if product else {}
+    cds = Feature(cds_id, "S", "CDS", [Span("c", 1, 9, "+")], attr, [mrna.id])
+    mrna.children = [cds]
+    return cds
+
+
+def test_cds_product_wins_over_mrna_product():
+    # RefSeq: the mRNA product is a transcript name, the CDS product the protein name
+    mrna, gene = _mrna("rna-XM_1.1", "gene-X", product="uncharacterized LOC1, transcript variant X2")
+    _with_cds(mrna, product="uncharacterized protein")
+    assert _product(mrna, gene, MssConfig()) == "uncharacterized protein"
+
+
+def test_product_map_hit_by_cds_id_first():
+    mrna, gene = _mrna("g1.t1", "g1")
+    _with_cds(mrna, "g1.t1.cds")
+    cfg = MssConfig(product_map={"g1.t1.cds": "actin", "g1.t1": "tubulin", "g1": "kinase"})
+    assert _product(mrna, gene, cfg) == "actin"

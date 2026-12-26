@@ -17,7 +17,7 @@ DDBJ への登録を支援する Python ツール群。現在は塩基配列（n
 | **ann_meta** | .ann の COMMON・source などのメタデータを JSON で読み書き |
 | **gff2mss** | 正準 INSDC GFF3 + FASTA から MSS 形式ファイルを生成 |
 | **ann_fix** | ddbj-validator の指摘を .ann 上で解消 |
-| **gff_from_tool** / **gff_normalize** / **gff_repair** / **gff_validate** / **gff_rename_ids** / **gff_check_accessions** / **flatfile2gff** | GFF3 の変換・正準化・修復・検証（[GFF3 ツール](#gff3-ツール)） |
+| **gff_from_tool** / **gff_normalize** / **gff_repair** / **gff_validate** / **gff_rename_ids** / **gff_check_accessions** / **gff_set_product** / **flatfile2gff** | GFF3 の変換・正準化・修復・検証（[GFF3 ツール](#gff3-ツール)） |
 
 \* **mss_builder**、**batch_wgs_builder**、**batch_replicon_builder** には生物学的注釈 (CDSなどの遺伝子アノテーション情報) を行う機能はありません。塩基配列のみを登録するためのファイルを生成します。
 
@@ -113,6 +113,7 @@ podman run --rm -it -v $(pwd):/data ghcr.io/ddbj/ddbj-submission-tools:<version>
 | `gff_validate` | INSDC / SO のプロファイルで検査する |
 | `gff_rename_ids --gff A.gff3 B.gff3 --out merged.gff3 --map map.tsv` | 複数の GFF3 をまとめ、ID を `chr1_gene12-mRNA2-exon3` の形に付け直す。番号は gene が配列ごとに座標の順、その下は親ごとに転写の向きの順。1 つの mRNA の CDS の行はすべて同じ ID（`...-CDS1`）。書き換えるのは ID・Parent・Derives_from だけ。`--map` は新旧 ID の対応表（TSV） |
 | `gff_check_accessions A.gff3 ...` | ID・Name・Dbxref に他のデータベース（RefSeq、Ensembl、INSDC、UniProt、NCBI Gene の LOC など）のアクセッションがないか調べ、TSV で出す。見つかれば終了コード 1 |
+| `gff_set_product --gff in.gff3 --table products.tsv --out out.gff3` | 一覧表（2 列の TSV：ID、product）の product を GFF3 に書き込む。INSDC の GFF と同じく CDS に入れる。ID は CDS・転写産物・gene のどれでもよく、その下のすべての CDS に入る（CDS のない tRNA・rRNA などはその feature 自身）。より詳しい ID の値が優先。GFF にない ID と ASCII でない product は標準エラーに出し、終了コード 1。`gff_rename_ids` の前に使う |
 | `flatfile2gff` | DDBJ フラットファイルを GFF3 に変換する |
 
 ---
@@ -146,7 +147,7 @@ gff2mss ... --sequence_roles sequence_roles.tsv --out out/genome
 | | `width` / `start` / `step` | `6` / `10` / `10` | 番号の桁数、最初の番号、増分（`CIT_000010`、`CIT_000020` …） |
 | `[cds]` | `transl_table` | `1` | 遺伝暗号表 |
 | `[product]` | `default` | `hypothetical protein` | GFF に product がないときの値 |
-| | `map` | なし | 2 列の TSV（mRNA または gene の ID、product）。GFF の値より優先 |
+| | `map` | なし | 2 列の TSV（CDS・mRNA・gene の ID、product）。GFF の値より優先。GFF の product は CDS、mRNA の順に使う（`gff_set_product` で GFF に入れてもよい） |
 | `[transcript]` | `mode` | `nonredundant` | `minimal`：遺伝子ごとに最初の転写産物だけ／`nonredundant`：mRNA はすべて、同じ CDS は 1 つにまとめる／`full`：mRNA ごとに CDS も出す |
 | | `emit_mrna` | `true` | `false` で mRNA を出さず CDS だけにする（原核生物、オルガネラ） |
 | | `emit_intron` | `false` | `true` で GFF の intron を書く（遺伝子の locus_tag を付ける）。intron は mRNA と CDS の join で表されるので、特別な理由がなければ不要。exon は書かない |
@@ -902,7 +903,7 @@ Python tools that help DDBJ submissions. They currently cover nucleotide sequenc
 | **ann_meta** | Reads and writes .ann metadata (COMMON, source, ...) as JSON |
 | **gff2mss** | Generates MSS files from canonical INSDC GFF3 + FASTA |
 | **ann_fix** | Resolves ddbj-validator findings in the .ann |
-| **gff_from_tool** / **gff_normalize** / **gff_repair** / **gff_validate** / **gff_rename_ids** / **gff_check_accessions** / **flatfile2gff** | GFF3 conversion, canonicalization, repair and validation ([GFF3 tools](#gff3-tools)) |
+| **gff_from_tool** / **gff_normalize** / **gff_repair** / **gff_validate** / **gff_rename_ids** / **gff_check_accessions** / **gff_set_product** / **flatfile2gff** | GFF3 conversion, canonicalization, repair and validation ([GFF3 tools](#gff3-tools)) |
 
 #### Scripts (python -m)
 
@@ -994,6 +995,7 @@ See `<command> --help` for the options of each tool.
 | `gff_validate` | Checks GFF3 against INSDC / SO profiles |
 | `gff_rename_ids --gff A.gff3 B.gff3 --out merged.gff3 --map map.tsv` | Merges GFF3 files and gives every feature an ID like `chr1_gene12-mRNA2-exon3`: genes numbered per seqid in coordinate order, lower levels per parent in transcription order. All CDS rows of one mRNA share one ID (`...-CDS1`). Only ID, Parent and Derives_from change. `--map` writes an old -> new ID table (TSV) |
 | `gff_check_accessions A.gff3 ...` | Lists other databases' accessions (RefSeq, Ensembl, INSDC, UniProt, NCBI Gene LOC, ...) in ID, Name and Dbxref as TSV. Exit status 1 when any is found |
+| `gff_set_product --gff in.gff3 --table products.tsv --out out.gff3` | Writes products from a 2-column TSV (ID, product) into a GFF3, on the CDS as in INSDC GFF. The ID may be a CDS, transcript or gene; every CDS below it gets the product (a tRNA, rRNA, ... without CDS takes it itself). A more specific ID wins. IDs not in the GFF and non-ASCII products are listed on stderr, exit status 1. Use it before `gff_rename_ids` |
 | `flatfile2gff` | Converts a DDBJ flat file to GFF3 |
 
 ---
@@ -1027,7 +1029,7 @@ gff2mss ... --sequence_roles sequence_roles.tsv --out out/genome
 | | `width` / `start` / `step` | `6` / `10` / `10` | number of digits, first number, increment (`CIT_000010`, `CIT_000020`, ...) |
 | `[cds]` | `transl_table` | `1` | genetic code |
 | `[product]` | `default` | `hypothetical protein` | value when the GFF has no product |
-| | `map` | none | 2-column TSV (mRNA or gene ID, product); takes precedence over the GFF |
+| | `map` | none | 2-column TSV (CDS, mRNA or gene ID, product); takes precedence over the GFF. A GFF product is taken from the CDS, then the mRNA (`gff_set_product` can write it into the GFF) |
 | `[transcript]` | `mode` | `nonredundant` | `minimal`: first transcript per gene only / `nonredundant`: every mRNA, identical CDSs once / `full`: a CDS for every mRNA |
 | | `emit_mrna` | `true` | `false` writes CDS only, no mRNA (prokaryotes, organelles) |
 | | `emit_intron` | `false` | `true` writes the GFF introns (with the gene's locus_tag). Introns are implied by the mRNA/CDS join, so they are not needed without a specific reason. Exons are never written |

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ddbj-submission-tools"
-version = "0.10.0"
+version = "0.11.0"
 description = "Tools to help DDBJ submissions. Nucleotide sequences (MSS): GFF3 canonicalization, MSS conversion, annotation fixes"
 readme = "README.md"
 license = "MIT"
@@ -37,6 +37,7 @@ gff_repair        = "ddbj_submission_tools.nuc.ddbj_gff.repair.cli:main"
 gff_validate      = "ddbj_submission_tools.nuc.ddbj_gff.validate.cli:main"
 gff_rename_ids    = "ddbj_submission_tools.nuc.ddbj_gff.rename_ids:main"
 gff_check_accessions = "ddbj_submission_tools.nuc.ddbj_gff.check_accessions:main"
+gff_set_product   = "ddbj_submission_tools.nuc.ddbj_gff.set_product:main"
 flatfile2gff      = "ddbj_submission_tools.nuc.ddbj_gff.flatfile.cli:main"
 
 [tool.hatch.build.targets.wheel]

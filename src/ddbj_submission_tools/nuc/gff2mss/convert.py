@@ -159,19 +159,18 @@ def build_mrna_feature(mrna, gene, locus_tag: str, seqlen: int) -> MssFeature:
 
 
 def _product(mrna, gene, cfg: MssConfig) -> str:
+    """map (CDS, mRNA, gene ID) > CDS product > mRNA product > default. The CDS comes before
+    the mRNA: INSDC GFF keeps product on the CDS, and an mRNA product can be a transcript
+    name (RefSeq: "..., transcript variant X2")."""
+    cds = [c for c in mrna.children if c.type == "CDS"]
     pmap = cfg.product_map or {}
-    hit = pmap.get(mrna.id) or (pmap.get(gene.id) if gene and gene.id else None)
-    if hit:
-        return hit
-    vals = mrna.attributes.get("product")
-    if vals and vals[0]:
-        return vals[0]
-    # col-9 product may live on the CDS child (e.g. organelle LiftOff annotations)
-    for c in mrna.children:
-        if c.type == "CDS":
-            cvals = c.attributes.get("product")
-            if cvals and cvals[0]:
-                return cvals[0]
+    for key in [c.id for c in cds] + [mrna.id, gene.id if gene else None]:
+        if key and pmap.get(key):
+            return pmap[key]
+    for f in cds + [mrna]:
+        vals = f.attributes.get("product")
+        if vals and vals[0]:
+            return vals[0]
     return cfg.product_default
 
 
